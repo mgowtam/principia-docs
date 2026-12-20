@@ -1,0 +1,86 @@
+---
+title: "Policy lifecycle"
+description: "Draft → check → approve → pin → enforce — and how rollback works without ever deleting history."
+icon: "git-branch"
+---
+
+A policy goes from draft to enforcement through one pipeline, and every stage
+is designed so that **the policy that gets enforced is exactly the policy
+that was reviewed**.
+
+```mermaid
+flowchart LR
+    D["Draft
+    policy set v1"] --> C["Three checks
+    compile · mapping lint · traceability"]
+    C -->|green| AP["Approve
+    recompile + digest guard"]
+    AP --> P["Pin
+    append-only"]
+    P --> E["Enforce
+    next call, live"]
+    E -->|retire or replace| N["New draft v2"]
+    P -->|rollback| OLD["Pin an older
+    approved digest"]
+```
+
+## 1. Submit the draft
+
+A policy set submission carries three content-addressed files — the **domain
+model**, the **policy set**, and optionally the **rulebook** — plus the call
+log it was authored against. Submission runs three deterministic checks and
+stores the results with the draft:
+
+| Check | What it proves |
+|---|---|
+| **Compile** | The policy set compiles cleanly against the domain model (strictest-wins resolution; unsatisfiable pairs are rejected here, not at 2am in production) |
+| **Mapping lint** | Every concept's parameter path actually exists in the recorded traffic profile |
+| **Traceability** | Every rule traces to a rulebook entry — no orphan rules |
+
+A policy that compiles to more than 20,000 rows is refused at submission —
+the evaluator would refuse to serve it, so approving it would pin a policy
+that never takes effect.
+
+## 2. Approve — gated by content, not memory
+
+`:approve` does not trust the stored check results alone. It **recompiles**
+the policy from the vaulted bytes and compares the digest of the result with
+the one the checks examined at submission. A difference — the checker or the
+inputs changed under the draft — is a `409`, and nothing is persisted. That
+comparison is what makes `sha256(bytes)` a proof that *the policy that was
+checked is the policy that was pinned*.
+
+Approving compiles once more and persists the compiled policy insert-only,
+then appends a pin row. A database CHECK constraint refuses an approved row
+whose checks failed.
+
+## 3. Pin — the current policy is the latest row
+
+The pin is append-only: `:approve` appends a row, and so does rollback —
+`:pin` appends a row pointing at **any earlier approved version's digest**.
+Nothing is ever deleted; the current policy for an organization is simply
+the newest pin row.
+
+Retired versions cannot be re-pinned — resubmit them as a new version if you
+want them back.
+
+## 4. Enforcement goes live on the next call
+
+The evaluator picks up the new pin on its next reload — no restart, no
+propagation delay beyond that reload. Every verdict stamps
+`policy_version` and `policy_digest`, so any receipt, pack, or replay is
+anchored to the exact compiled policy that decided it.
+
+## Every mutation is audited
+
+Every governance and credential mutation — approve, reject, retire, re-pin,
+key issuance and revocation, every ledger event, every registered call log —
+appends to the organization's `audit_log` **in the same transaction** as the
+mutation it describes. The audit trail can never disagree with the state it
+explains.
+
+<Check>
+  The data structures behind this — the content-addressed vault, the
+  immutable chain, and why the digest is the version — are covered in
+  [The policy chain](/core-concepts/policy-chain).
+</Check>

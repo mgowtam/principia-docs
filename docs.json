@@ -2,53 +2,113 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "version": 2,
-  "name": "Mintlify Starter Kit",
+  "name": "Principia",
+  "description": "The deterministic policy and receipts layer outside the AI agent.",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#3A88FD",
+    "light": "#3A88FD",
+    "dark": "#2E6FD6"
+  },
+  "appearance": {
+    "default": "dark",
+    "strict": false
+  },
+  "fonts": {
+    "family": "Instrument Sans",
+    "mono": "JetBrains Mono"
   },
   "favicon": "/favicon.svg",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg"
+  },
   "navigation": {
-    "pages": [
+    "tabs": [
       {
-        "group": "Getting Started",
+        "tab": "Get Started",
         "pages": [
-          "index",
-          "quickstart"
+          {
+            "group": "Introduction",
+            "pages": ["index", "quickstart"]
+          }
+        ]
+      },
+      {
+        "tab": "Core Concepts",
+        "pages": [
+          {
+            "group": "The Model",
+            "pages": [
+              "core-concepts/semantic-firewall",
+              "core-concepts/lifecycle"
+            ]
+          },
+          {
+            "group": "Policy & Enforcement",
+            "pages": [
+              "core-concepts/policy-chain",
+              "core-concepts/enforcement",
+              "core-concepts/receipts"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "pages": [
+          {
+            "group": "Control Plane",
+            "pages": ["api-reference/control-plane"]
+          },
+          {
+            "group": "Enforcement",
+            "pages": ["api-reference/evaluate"]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "pages": [
+          {
+            "group": "Egress Gateway",
+            "pages": ["guides/exgress"]
+          },
+          {
+            "group": "Local Agents",
+            "pages": [
+              "guides/agent-kit-claude-code",
+              "guides/agent-kit-openclaw"
+            ]
+          }
         ]
       }
     ],
     "global": {
       "anchors": [
         {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
+          "anchor": "Portal",
+          "href": "https://app.principiaos.com",
+          "icon": "square-layout"
         },
         {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
+          "anchor": "exgress on GitHub",
+          "href": "https://github.com/exgress/exgress",
+          "icon": "github"
         }
       ]
     }
   },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
   "navbar": {
     "links": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "label": "Home",
+        "href": "https://principiaos.com"
       }
     ],
     "primary": {
       "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "label": "Open Portal",
+      "href": "https://app.principiaos.com"
     }
   },
   "contextual": {
@@ -65,9 +125,9 @@
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "website": "https://principiaos.com",
+      "github": "https://github.com/exgress/exgress",
+      "x": "https://x.com/principiaos"
     }
   }
 }

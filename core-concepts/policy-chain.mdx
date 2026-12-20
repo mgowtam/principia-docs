@@ -1,0 +1,86 @@
+---
+title: "The policy chain"
+description: "files → policy_sets → compiled_policies → policy_pins — a zero-mutable-cell chain from authored bytes to enforced policy."
+icon: "link"
+---
+
+The policy chain is the spine of the control plane: four layers, each
+content-addressed or append-only, with **zero mutable cells** between them.
+
+```mermaid
+flowchart TD
+    subgraph vault["Content-addressed file vault"]
+        F1["files (domain model, policy set, rulebook)"]
+        F2["files (call log)"]
+    end
+    F2 --> CL["call_logs
+    + data-quality profile"]
+    CL -->|profiles the mapping lint| PS["policy_sets
+    numbered drafts 1, 2, 3…"]
+    F1 --> PS
+    PS -->|"approve (checks green,
+    digest unchanged)"| CP["compiled_policies
+    digest IS the version · insert-only"]
+    CP --> PINS["policy_pins
+    append-only · current = latest row"]
+```
+
+| Layer | Identity | Mutability |
+|---|---|---|
+| Policy set (the review unit) | Per-organization version 1, 2, 3… | Status transitions only (`draft → approved \| rejected`, `approved → retired`) |
+| Compiled policy (the enforceable content) | **Digest** — `sha256(canonical bytes)` | **Immutable**, insert-only |
+| Policy pin ("what should serve") | Latest `policy_pins` row | **Append-only** — approve and rollback both append |
+
+Content addressing answers *"what was?"*; the pin answers *"what now?"* — and
+because pins are append-only, even the "now" pointer is an immutable log.
+
+## The file vault is content-addressed
+
+Every input — domain model, policy set, rulebook, call log — is vaulted by
+its SHA-256 digest, keyed per organization: `(org_id, digest)`. Uploading
+identical bytes twice is a no-op; two organizations uploading identical bytes
+get isolated rows (the organization is part of the key, so there is no
+collision and no existence oracle across tenants).
+
+## Why the digest is the version
+
+There is no separate version number for a compiled policy, on purpose:
+
+- **Immutability for free.** A compiled policy can never change under its
+  digest; the table is insert-only.
+- **Rollback is a pointer flip.** The earlier digest is still there forever;
+  appending a pin row for it restores it. Receipts and validation packs
+  reference old digests, so replay stays possible indefinitely.
+- **One replay anchor.** Verdicts, receipts, and packs stamp a single
+  content-addressed digest instead of a compound
+  `(inputs + engine version)` tuple — the digest *is* that tuple, hashed.
+- **Serve-what-was-verified.** The evaluator serves the persisted bytes the
+  approve produced, hash-verified at load — never a re-derivation that could
+  silently diverge from what the checks examined.
+
+## Immutability is enforced, not hoped for
+
+The insert-only and append-only layers are guarded three deep:
+
+1. **Repository APIs** expose insert or lifecycle operations only.
+2. An ORM-level guard rejects any `UPDATE` or `DELETE` on immutable tables.
+3. PostgreSQL `BEFORE UPDATE` triggers block even raw SQL.
+
+`ORM DELETE` is forbidden on every control-plane table.
+
+## Tenancy is structural
+
+- Every request resolves `(organization, role, actor)` from its
+  [`cpk_` key](/api-reference/control-plane) — no organization id ever
+  appears in a path or body.
+- Every cross-table reference is a composite foreign key on
+  `(org_id, ref)`, so Postgres itself forbids cross-organization references
+  even via raw SQL.
+- A cross-tenant lookup is a `404` indistinguishable from "never existed".
+
+## Zero silent drops
+
+A call-log line that fails the strict schema is **quarantined** — with its
+line number and reason — and never keeps its neighbours out. The registration
+response carries a data-quality profile: tool histogram, argument shapes, and
+the quarantine report. Every line of every upload is accounted for.

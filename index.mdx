@@ -1,20 +1,104 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "What is Principia"
+description: "Principia is the deterministic policy and receipts layer outside the AI agent — evaluate every tool call before it happens, receipt every verdict."
+icon: "shield-check"
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+Your sandbox allowlists domains. Your platform keeps raw API keys out of the
+VM. **Nothing checks what the agent is about to do with any of it.**
 
-<Check>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Check>
+Principia closes that gap. It is a deterministic policy and receipts layer
+that sits *outside* the agent: for every tool call an AI agent is about to
+make, Principia extracts the call's arguments, obtains a verdict **before**
+the call happens, and records a tamper-evident receipt you can audit the
+morning after.
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+There is no LLM anywhere in the enforcement path. Verdicts are computed by a
+pure policy engine over a compiled policy — deterministic, replayable, and
+fast enough to sit on every single tool call.
+
+## The three planes
+
+```mermaid
+flowchart LR
+    subgraph authoring["Authoring · control plane"]
+        direction LR
+        CL["Recorded agent
+        traffic"] --> PS["Policy sets
+        drafted & checked"] --> CP["Compiled policy
+        approved"] --> PIN["Pinned"]
+    end
+    PIN -- "boot / reload" --> EVAL
+    subgraph enforcement["Enforcement · data plane"]
+        direction LR
+        EVAL["POST /v1/evaluate"] --> V["allow · deny +
+        corrective action"]
+    end
+    V --> R
+    subgraph evidence["Evidence"]
+        direction LR
+        R["Receipts · hash-chained"] --> VER["Offline verify"]
+    end
+```
+
+| Plane | What it does | Where you meet it |
+|---|---|---|
+| **Authoring** (control plane) | Ingests recorded agent traffic, authors domain models and policy sets, runs deterministic checks, approves and pins compiled policies | The [Portal](https://app.principiaos.com) and the [Control Plane API](/api-reference/control-plane) |
+| **Enforcement** (data plane) | Answers `POST /v1/evaluate` for every tool call — allow, or deny carrying the rule, a reason, and a corrective action | The [Evaluate API](/api-reference/evaluate), called by the gateway or CLI before every call |
+| **Evidence** | Tamper-evident receipts for every decision — hash-chained, signable, verifiable offline | `exgress verify`, `principia status`, your portal ledger |
+
+## Principles
+
+<Columns cols={2}>
+  <Card
+    title="Fail-closed"
+    icon="lock"
+    href="/core-concepts/enforcement"
+  >
+    `pass` is the only unconditional allow. Unreachable evaluator, bad token,
+    malformed input, internal fault — every failure denies, with a receipt
+    that says why. There is no fail-open mode.
+  </Card>
+  <Card
+    title="Policy before credentials"
+    icon="key-round"
+    href="/guides/exgress"
+  >
+    Domain allowlists and secretless sandboxes inject credentials
+    unconditionally. Principia evaluates the payload first and injects the
+    real credential only after an allow.
+  </Card>
+  <Card
+    title="Every decision leaves a receipt"
+    icon="receipt"
+    href="/core-concepts/receipts"
+  >
+    Append-only, SHA-256 hash-chained, Ed25519 batch-signed. Identity,
+    request digest, extracted arguments, verdict, fired rule — never raw
+    bodies, never secrets.
+  </Card>
+  <Card
+    title="Corrective, not just denied"
+    icon="rotate-ccw"
+    href="/api-reference/evaluate"
+  >
+    A denial carries a `corrective_action`: the compliant retry or the named
+    escalation path, delivered to the agent so it self-corrects instead of
+    stalling.
+  </Card>
+</Columns>
+
+## The pieces
+
+- **[exgress](https://github.com/exgress/exgress)** — the open-source,
+  fail-closed egress gateway for AI agent sandboxes. Attaches to the egress
+  seam your sandbox platform already provides (Vercel Sandbox shipped; E2B,
+  Daytona, Modal planned).
+- **`principia` agent-kit** — the same enforcement for *local* agents: a
+  single binary plus a Claude Code plugin (and an OpenClaw adapter) that
+  checks every tool call before it happens and records receipts locally.
+- **The control plane** — tenancy, the immutable policy chain, approval,
+  audit, and the [Control Plane API](/api-reference/control-plane).
+
+Ready to see it work? Start with the [Quickstart](/quickstart) — a governed
+tool call in under ten minutes, no cloud account required.

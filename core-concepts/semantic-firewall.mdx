@@ -1,0 +1,73 @@
+---
+title: "The semantic firewall"
+description: "The model behind Principia: authored risk strategy on one side, governed agents on the other, a deterministic verdict engine between them."
+icon: "shield"
+---
+
+A firewall for AI agents has to answer a question no domain allowlist can:
+**is this specific call — with these arguments — allowed by our policy?**
+
+Principia answers it in three layers, and keeps each one replaceable:
+
+```mermaid
+flowchart LR
+    A["Risk strategy
+    (domain model + policy set)"] -->|"compile"| B["Semantic firewall
+    (compiled policy + pure engine)"]
+    B -->|"allow / deny + corrective action"| C["Governed agents
+    (any vendor, any host)"]
+    C -->|"every verdict"| D["Receipts
+    (evidence, replay)"]
+```
+
+## 01 — Authored as a risk strategy
+
+Policies are not code. You author two files:
+
+- **The domain model** — the business concepts your rules can speak about
+  (`segment`, `debt_to_income`, `approval_amount`, `capital_floor`), how
+  they're sourced from tool arguments (`source.parameterPath`), and how they
+  relate to each other.
+- **The policy set** — rules over those concepts: bounds, windows,
+  eligibility. Plus an optional **rulebook** (Markdown) that gives every rule
+  a human-traceable id.
+
+Because rules are written against *concepts* — not tool names or JSON paths —
+the same policy binds to agents from different vendors doing the same job.
+
+## 02 — The firewall decides, deterministically
+
+At approve time the control plane **compiles** the policy set against the
+domain model into a compiled policy: strictest-wins conflict resolution,
+unsatisfiable pairs rejected loudly at build time. The compiled policy is
+content-addressed — its SHA-256 digest *is* its version — and pinned.
+
+At call time the enforcement plane runs a pure function over that frozen
+policy: extract the call's arguments, resolve the concepts, evaluate the
+bounds, return `allow` or `deny` — with a `corrective_action` on denies so
+the agent can self-correct instead of stalling. No LLM, no inference, no
+interpretation: the CLI classifies and transports; it never interprets
+policy. The engine's in-process latency is measured in microseconds.
+
+## 03 — Agents stay replaceable
+
+The enforcement surface is deliberately thin — an HTTP verdict
+([`/v1/evaluate`](/api-reference/evaluate)) and a process exit code (the
+agent-kit's hook contract). Anything that can ask "may I?" and honor "no"
+can sit behind it:
+
+| Surface | For | Sees |
+|---|---|---|
+| [exgress](/guides/exgress) — egress gateway | Cloud sandboxes (Vercel Sandbox shipped) | HTTP method, host, path, extracted payload arguments |
+| [`principia` CLI](/guides/agent-kit-claude-code) | Local agents (Claude Code, OpenClaw) | Tool name, method, extracted arguments (file paths, URLs) |
+| The hook protocol directly | Your own harness | [hook-spec v0.2](/api-reference/evaluate) — an open contract |
+
+## What the firewall is not
+
+- **Not a prompt filter.** Nothing inspects prompts or model outputs.
+- **Not a proxy for its own sake.** The gateway only ever sits at the egress
+  seam your platform already provides; the CLI runs one process per tool
+  call — no daemon.
+- **Not fail-open.** Every fault path — unreachable evaluator, bad token,
+  malformed input — denies and receipts. See
+  [Enforcement](/core-concepts/enforcement).

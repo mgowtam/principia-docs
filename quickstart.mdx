@@ -1,47 +1,169 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "From zero to a governed agent tool call — install the CLI, watch it receipt in shadow mode, then wire it into Claude Code."
+icon: "rocket"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This quickstart gets you from zero to a **governed tool call** in about ten
+minutes: the `principia` CLI evaluating a call before it happens, and a
+tamper-evident receipt recording the verdict.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+You can stop after step 3 and still have something useful — shadow mode
+receipts everything locally without an account, without network calls, and
+without blocking anything.
 
 ## Prerequisites
 
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+- macOS or Linux
+- A terminal
+- For the wiring step: [Claude Code](https://claude.com/claude-code) (any
+  project you want governed)
 
 ## Get started
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
-    ```bash inline
-    npm install your-package
+  <Step title="Install the CLI">
+    ```bash
+    brew install mgowtam/tap/principia
     ```
+
+    ```bash
+    principia version   # sanity
+    ```
+
+    <Note>
+      The source repo (`mgowtam/principia-agent-kit`) is private during
+      development. If you prefer building from source, request access and
+      build with `go build -o ~/.local/bin/principia ./cmd/principia`.
+    </Note>
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
 
-    ```bash inline
-    your-cli init
+  <Step title="First check — shadow mode, no account needed">
+    Feed the CLI a tool call exactly the way a host agent would — hook JSON
+    on stdin:
+
+    ```bash
+    echo '{"session_id":"s1","tool_name":"Write","tool_input":{"file_path":"src/main.go"},"cwd":"'$PWD'","hook_event_name":"PreToolUse"}' \
+      | principia check; echo "exit=$?"
     ```
+
+    Unconfigured, the CLI runs in **shadow mode**: the call is allowed and
+    labeled, a receipt is written locally, and nothing ever leaves the
+    machine. `exit=0`.
+
+    Now look at the operator's view:
+
+    ```bash
+    principia status
+    ```
+
+    You'll see the receipt buffer, and coverage counting your shadow call.
+    The receipt lives at `~/.local/share/principia/receipts.jsonl` — one
+    hash-chained JSON line per tool call.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
 
-    ```bash inline
-    your-cli start
+  <Step title="Create your account (this creates your org)">
+    [Sign up](https://app.principiaos.com) with any email. On first sign-in
+    your workspace is provisioned automatically: an organization is created
+    and you are its admin. That org is the tenancy every verdict and receipt
+    belongs to.
+  </Step>
+
+  <Step title="Mint your credentials">
+    Two credentials, two roles:
+
+    1. **Portal API token** (`cpk_…`) — in the portal's **API Tokens** page,
+       create a token and pick the **`admin`** role (the dropdown defaults to
+       `service`). Shown once; only its hash is stored. You'll use this from
+       your shell only — never the running CLI.
+    2. **Evaluator token** (`evt_…`) — what the CLI presents on every tool
+       call. Mint it with one call:
+
+    ```bash
+    curl -X POST https://principia-api-production.up.railway.app/api/v1/evaluator-tokens \
+      -H "Authorization: Bearer cpk_…"
     ```
+
+    The response carries `"token": "evt_…"` (shown once — save it now) and
+    your `"organization": "org-…"` id.
+
+    <Warning>
+      Keep both credentials out of any file that could be committed.
+    </Warning>
+  </Step>
+
+  <Step title="Sanity-check the keyed path">
+    One pipe isolates credential problems from hook problems:
+
+    ```bash
+    echo '{"session_id":"sanity","tool_name":"Bash","tool_input":{},"hook_event_name":"PreToolUse"}' \
+      | PRINCIPIA_EVALUATOR_TOKEN=evt_… principia check
+    ```
+
+    **Good:** an allow whose reason starts *"no policy pack is pinned
+    yet…"* — nothing is enforced until you pin a policy, and the CLI says so
+    calmly instead of deny-spamming. The receipt for this call carries code
+    `not_configured` — confirm with
+    `tail -1 ~/.local/share/principia/receipts.jsonl`. If it says `shadow`
+    instead, the token didn't take.
+  </Step>
+
+  <Step title="Wire Claude Code">
+    In the **project** you want governed, edit
+    **`.claude/settings.local.json`** (local-only and gitignored by Claude
+    Code — the right home for a credential):
+
+    ```json
+    {
+      "env": { "PRINCIPIA_EVALUATOR_TOKEN": "evt_…" },
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash|Write|Edit|WebFetch|^mcp__",
+            "hooks": [
+              { "type": "command", "command": "/absolute/path/to/principia check || exit 2", "timeout": 10 }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+
+    Restart Claude Code — settings and hooks are read at startup. Then just
+    work: edit a file, run a command, fetch a page. Every call proceeds;
+    every call is receipted.
+
+    The `|| exit 2` wrapper is the fail-closed guarantee: a missing or killed
+    binary is a **block**, never a silent proceed. Try it — move the binary
+    aside mid-session and the next tool call blocks until you restore it.
   </Step>
 </Steps>
 
-<Check>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## What you have now
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
+Every tool call is receipted — verdict, extracted arguments (paths and URLs,
+never file bodies or shell content), the fired rule, latency. Run
+`principia status` after a session and read
+`~/.local/share/principia/receipts.jsonl`: the tamper-evident, hash-chained
+record of what the agent attempted.
+
+Nothing is *blocked* yet — that needs a pinned policy. See
+[Why nothing is blocked yet](#why-nothing-is-blocked-yet) below.
+
+## Why nothing is blocked yet
+
+Enforcement starts the moment your org has a **pinned policy** — a compiled
+policy set that the evaluator serves to every call. Starter packs (like a
+path-guard binding Write/Edit to your project root) are being productized as
+a `principia packs` command; today, pinning goes through the
+[Control Plane API](/api-reference/control-plane) (`policy-sets` →
+`:approve` → `:pin`). Once pinned, enforcement goes live on the agent's
+**next** tool call — no restart.
+
+<Check>
+  Next: the full [Claude Code guide](/guides/agent-kit-claude-code) walks the
+  governed session end to end — the denied call, the corrective retry, and
+  the morning-after review. Running [OpenClaw](/guides/agent-kit-openclaw)?
+  Same account, same credentials, same ledger. Defending a cloud sandbox?
+  That's [exgress](/guides/exgress).
 </Check>

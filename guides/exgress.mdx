@@ -1,0 +1,162 @@
+---
+title: "exgress — the egress gateway"
+description: "Fail-closed egress for AI agent sandboxes: policy before credential injection, receipts for every decision. Open source, Apache-2.0."
+icon: "network"
+---
+
+[exgress](https://github.com/exgress/exgress) is a fail-closed egress gateway
+for AI agent sandboxes. It attaches to the egress seam your sandbox platform
+already provides, inspects request payloads against policy **before**
+injecting real credentials, and records a replayable receipt for every
+decision.
+
+The one-paragraph threat model: your sandbox allowlists `api.stripe.com` and
+keeps raw keys out of the VM — but native brokering injects credentials
+*unconditionally*, before looking at the payload. An agent (or a prompt
+injection steering one) can still trigger a $12,000 refund. exgress makes
+the verdict first, the injection after.
+
+## Install
+
+<Tabs>
+  <Tab title="Prebuilt binaries">
+    Download from
+    [GitHub Releases](https://github.com/exgress/exgress/releases) (Linux &
+    macOS, `amd64`/`arm64`) and verify against `checksums.txt` or SLSA
+    provenance — see [SECURITY.md](https://github.com/exgress/exgress/blob/main/SECURITY.md).
+  </Tab>
+  <Tab title="Go">
+    ```bash
+    go install github.com/exgress/exgress/cmd/exgress@latest
+    ```
+  </Tab>
+  <Tab title="Docker">
+    ```bash
+    docker pull ghcr.io/exgress/exgress:latest
+    ```
+    Multi-arch (`linux/amd64`, `linux/arm64`), distroless, ~5 MB compressed.
+  </Tab>
+</Tabs>
+
+## Try it locally — zero cloud
+
+The full pipeline runs locally with Docker: an ephemeral OIDC issuer, an
+ephemeral receipt-signing keypair, and a mock Stripe upstream, so exgress
+executes its exact production verification, injection, signing, and offline
+verification paths with zero bypass flags:
+
+```bash
+git clone https://github.com/exgress/exgress && cd exgress/examples/local-demo
+docker compose up --build --abort-on-container-exit --exit-code-from demo
+```
+
+You'll see the canonical three-beat demo:
+
+1. **Unmapped endpoint on an allowlisted host** (`POST /v1/payouts`) →
+   `403 unmapped`
+2. **Over-limit refund** (`POST /v1/refunds`, `$12,000`) → `403
+   policy_violation` with a `corrective_action`
+3. **Self-corrected retry** (`$4,500`) → `200 OK` from mock Stripe — the
+   placeholder was stripped, the real key injected
+4. **Offline audit** → `exgress verify` validates the SHA-256 hash chain and
+   Ed25519 batch signature using only the public key
+
+## Wire it to a sandbox
+
+Vercel Sandbox is shipped as a template; E2B, Daytona, Modal, and a generic
+Docker/K8s adapter are on the [roadmap](https://github.com/exgress/exgress/blob/main/ROADMAP.md).
+
+1. Configure and start the gateway on any public HTTPS host:
+
+   ```bash
+   cp exgress.example.yaml exgress.yaml   # edit: forward_url, allowed_teams, mappings, credentials
+   exgress serve -config exgress.yaml
+   ```
+
+2. Point your sandbox firewall's `forwardURL` at the gateway using the
+   [Vercel template](https://github.com/exgress/exgress/tree/main/templates/vercel).
+
+Identity crosses the network hop cryptographically: the firewall attaches a
+per-request OIDC token, audience-pinned to your `forward_url` and checked
+against `allowed_teams`. The gateway never runs inside the sandbox.
+
+## Recipe: spend guardrail with self-correction
+
+The signature recipe — merge into a full config from
+[`exgress.example.yaml`](https://github.com/exgress/exgress/blob/main/exgress.example.yaml):
+
+```yaml
+credentials:
+  static:
+    env:
+      STRIPE_SECRET_KEY: EXGRESS_STRIPE_SECRET_KEY
+
+mappings:
+  - host: api.stripe.com
+    path_prefix: /v1/refunds
+    method: POST
+    tool: stripe.create_refund
+    arguments:
+      - name: amount
+        from_body: amount
+      - name: payment_intent
+        from_body: payment_intent
+    inject_headers:
+      Authorization: Bearer ${exgress.secrets.STRIPE_SECRET_KEY}
+    rules:
+      - name: refund.per_call_limit.tier2
+        type: numeric_max
+        argument: amount
+        max: 5000
+        reason: "Refund exceeds the per-call limit for this agent."
+        corrective_action: "Retry with amount <= 5000.00, or route to tier-1 approval."
+```
+
+`POST /v1/refunds` with `{"amount": 12000}` → `403` before any credential is
+resolved, with the corrective action in the body. The retry at `4500` →
+allow → placeholder stripped → real key injected → forwarded → response
+relayed unchanged.
+
+More recipes in the repo's
+[docs/recipes.md](https://github.com/exgress/exgress/blob/main/docs/recipes.md):
+prompt-injection abuse on an allowlisted domain (unmapped endpoints, path
+traversal), and bring-your-own [OPA](https://www.openpolicyagent.org/) policy
+for multi-argument rules in Rego.
+
+## Drive it with Principia
+
+exgress's evaluator is pluggable. Point `evaluator_url` at the Principia
+[Evaluate API](/api-reference/evaluate) and the same gateway that enforces
+your static rules starts enforcing your compiled business policies — every
+verdict stamped with `policy_version` and `policy_digest`, every decision
+receipted.
+
+```yaml
+evaluator_url: https://eval.principiaos.com
+evaluator_token: evt_…          # from the Control Plane API
+```
+
+## Performance
+
+Gateway-leg latencies, `n = 10,000` sequential samples on `darwin/arm64`
+(loopback, excluding wide-area RTT and upstream API time):
+
+| Leg | p50 | p99 |
+|---|---|---|
+| OIDC verify (RS256, JWKS cached) | 34.0µs | 72.8µs |
+| Map + JSON argument extraction | 0.8µs | 3.7µs |
+| Built-in rules evaluate | \<0.1µs | \<0.1µs |
+| Credential resolve + upstream forward (loopback) | 56.2µs | 277.7µs |
+| Full pipeline — allow (built-in + inject + forward + signed receipt) | 151.8µs | 2.79ms* |
+| Full pipeline — deny (built-in 403 + signed receipt) | 76.5µs | 3.04ms* |
+
+\* With Ed25519 batch signing every 100th request — that fsync is the p99.
+Full methodology:
+[docs/benchmarks.md](https://github.com/exgress/exgress/blob/main/docs/benchmarks.md).
+
+<Check>
+  The hook protocol is open — any evaluator implementing
+  [hook-spec v0.2](/api-reference/evaluate) can drive the gateway, and any
+  service can stand in for it. Questions about the security model? Start
+  with [SECURITY.md](https://github.com/exgress/exgress/blob/main/SECURITY.md).
+</Check>

@@ -1,0 +1,91 @@
+---
+title: "Enforcement"
+description: "Fail-closed pre-execution evaluation: extract, evaluate, decide — with a corrective action on every deny."
+icon: "siren"
+---
+
+Principia enforces **before** the call happens. A gateway or CLI intercepts
+each agent action, extracts its arguments, asks the evaluator, and only an
+explicit `allow` lets the call proceed. Everything else — every failure mode
+included — is a deny.
+
+## The invariants
+
+1. **Fail-closed.** `pass` is the only unconditional allow. Unreachable
+   evaluator, timeout, bad token, malformed input, quota, internal fault —
+   all deny, and every one of those paths writes a receipt carrying its
+   failure code. There is no fail-open mode. (Monitoring without blocking
+   exists — that's shadow mode, and it labels itself.)
+2. **One translation.** Every pipeline state maps through a single function
+   to its verdict, its output, and its receipt code — the gateway's
+   rendering and the CLI's exit code are two projections of the same table.
+3. **The evaluate path is zero-I/O.** The evaluator resolves the pinned
+   compiled policy from an in-memory index (loaded at boot, swapped
+   atomically on reload) and runs a pure engine. The database is a
+   boot-time dependency only — a *running* evaluator is unaffected by any
+   database condition.
+4. **Extraction is fail-closed too.** A call whose arguments cannot be
+   classified is denied locally, before the evaluator is even contacted.
+
+## The per-call pipeline
+
+```mermaid
+flowchart LR
+    A["Agent tool call
+    (pre-execution)"] --> X["Extract arguments
+    per-tool table"]
+    X --> EV["POST /v1/evaluate
+    identity + request + arguments"]
+    EV --> V{"Verdict"}
+    V -->|"allow"| GO["Call proceeds
+    + receipt"]
+    V -->|"deny"| BLOCK["Call blocked
+    reason + corrective_action
+    + receipt"]
+```
+
+## The verdict table
+
+| Engine result | Returned | The agent sees |
+|---|---|---|
+| `pass` — a rule decided, bounds hold | `allow` with `outcome: "pass"` | Call proceeds |
+| `fail` with a `modify` corrective | `deny` + rule + reason + `corrective_action` | Blocked; a compliant retry is spelled out |
+| `fail` with an `escalate` corrective | `deny` + `corrective_action` naming the escalation path | Blocked; the human owner is named |
+| `indeterminate` (fault code) | **Structured deny** with the fault code in `reason` | Blocked — a policy-reachable failure is a policy denial |
+| `not-applicable` — no rule binds this tool | `allow` with `outcome: "not-applicable"` | Call proceeds; visible in coverage, not pretended |
+| `not-applicable` *with* a fault (oversized/unserializable arguments) | **Structured deny** | Blocked — argument padding can't buy an allow |
+
+Two design choices worth pausing on:
+
+- **`corrective_action`** — a deny isn't a dead end. The response carries the
+  compliant retry ("Retry with amount \<= 5000.00") or the named escalation
+  path, delivered to the agent, which self-corrects. The canonical demo: a
+  $12,000 refund attempt denied, retried at $4,500, allowed.
+- **`outcome`** — allows are labeled. `pass` means a policy decided this;
+  `not-applicable` means no rule looked at it. Coverage — the share of calls
+  a policy *actually decided* — is surfaced in `principia status`, because a
+  pack that silently decides nothing is a gap to see, not to hide.
+
+## Speed and blast radius
+
+- The engine is a pure function over a frozen compiled policy — in-process
+  latency measured in **microseconds** (p99 ≈ 8 µs in-process); the evaluate
+  endpoint budget is p99 ≤ 100 ms on the wire.
+- **Control-plane downtime never affects enforcement.** The enforcement
+  plane reads only pinned compiled policies, at boot and reload, read-only.
+  The control plane going down doesn't touch the hot path; enforcement never
+  depends on it.
+- Deployment failures keep the previous policy serving: a failed reload
+  never blanks an organization — the old pin keeps answering until the new
+  one loads cleanly.
+
+## Where it runs
+
+| Surface | Intercepts | Extraction boundary |
+|---|---|---|
+| [exgress](/guides/exgress) | HTTP egress from cloud sandboxes | JSON payload arguments (e.g. `amount`), by mapping |
+| [`principia` CLI](/guides/agent-kit-claude-code) | Tool calls of local agents (Claude Code hooks, OpenClaw) | File paths, URLs (userinfo stripped), MCP inputs — never file bodies or shell content |
+
+Both speak the same [evaluate contract](/api-reference/evaluate) and both
+produce [receipts](/core-concepts/receipts) in the same canonical format —
+a receipt verifies the same way everywhere.

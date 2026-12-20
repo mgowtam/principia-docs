@@ -1,37 +1,63 @@
-> **First-time setup**: Customize this file for your project. Prompt the user to customize this file for their project.
-> If you can run shell commands, run `mint instructions` before any Mintlify task. It prints current guidance for this CLI version. Check it before:
-> - building automations, CI, or scripts for these docs (Mintlify has built-in automations, Autopilot, and CI checks)
-> - changing who can read the docs, publishing, custom domains, or AI and agent features (MCP, llms.txt, skill.md, assistant)
+> If you can run shell commands, run `mint instructions` before any Mintlify
+> task. It prints current guidance for this CLI version.
 >
 > If `mint` is not installed or says "Unknown command", run `npx mint@latest instructions`.
-> For broader Mintlify product knowledge, install the Mintlify skill: `npx skills add https://mintlify.com/docs`
 
 # Documentation project instructions
 
 ## About this project
 
-- This is a documentation site built on [Mintlify](https://mintlify.com)
-- Pages are MDX files with YAML frontmatter
-- Configuration lives in `docs.json`
-- Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
-- Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
+- Public developer documentation for **Principia** — the deterministic
+  policy and receipts layer outside the AI agent (`principiaos.com`)
+- Built on [Mintlify](https://mintlify.com); pages are MDX with YAML
+  frontmatter; configuration lives in `docs.json` (schema `version: 2`)
+- Target domain: `docs.principiaos.com`
 
-## Terminology
+## Product terminology (use exactly)
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+- **Principia** — the product. Never "the Principia platform service".
+- **Control plane** — the authoring/admin API (`cpk_` keys, policy sets,
+  approval, pins, audit). Base: `principia-api-production.up.railway.app`
+- **Enforcement plane / evaluator** — `POST /v1/evaluate`, `evt_` tokens.
+  Base: `eval.principiaos.com`
+- **exgress** — the open-source egress gateway (github.com/exgress/exgress)
+- **agent-kit / the `principia` CLI** — local-agent enforcement (Claude Code
+  plugin + OpenClaw adapter)
+- **Policy chain** — `files → policy_sets → compiled_policies → policy_pins`
+- **Pin** — verb and noun: appending a pin row makes a compiled policy
+  current. "Pinned", never "deployed"
+- **Receipt** — every verdict's tamper-evident record
+- **Pack** — a small named policy (starter packs); the `principia packs`
+  command is upcoming — mark it as coming, never as shipped
+- **Shadow mode** — monitor-only, labels itself, strictly local
+- A deny carries a **corrective action** (compliant retry or named
+  escalation) — never just "blocked"
+
+## Non-negotiable content boundaries
+
+- **Never** publish internal credentials, org ids, environment ids, or
+  anything from `principia-backend/docs/workos-rbac.md`
+- **Never** copy from internal PRDs/design docs (`onboarding-*`,
+  `exgress-inc1-prd-archive`): no FR-IDs, no §-references, no build-status
+  ledgers, no customer names
+- Claims must be durable: no test counts, no dates-only-true statements.
+  "Implemented" means the shipped behavior, not repo history
+- The agent-kit source repo is private during development — say "request
+  access" for source builds; Homebrew install is the public path
 
 ## Style preferences
 
-{/* Add any project-specific style rules below */}
+- Active voice, second person ("you")
+- Lead with the threat/problem, then the mechanism — match the marketing
+  site's voice (principia-ai repo) without copying its copy
+- Honest boundaries are a feature: state what v0.1 does NOT do (Bash
+  unclassified, pinning via API today) plainly
+- Code formatting for file names, commands, paths; sentence case headings
 
-- Use active voice and second person ("you")
-- Keep sentences concise — one idea per sentence
-- Use sentence case for headings
-- Bold for UI elements: Click **Settings**
-- Code formatting for file names, commands, paths, and code references
+## Verification before committing
 
-## Content boundaries
-
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+1. `mint dev` (or `npx mint@latest dev`) — site builds, no broken links
+2. Check every internal link resolves and every external link is meant to
+   be public
+3. `git push` to `main` deploys automatically once the Mintlify GitHub app
+   is connected

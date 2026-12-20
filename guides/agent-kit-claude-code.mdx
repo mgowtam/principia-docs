@@ -1,0 +1,190 @@
+---
+title: "Claude Code"
+description: "The full governed-agent journey: account, credentials, install, wire, shadow → keyed → enforced, and the morning-after review."
+icon: "terminal"
+---
+
+This guide walks the complete journey for governing Claude Code with the
+`principia` agent-kit — the [Quickstart](/quickstart) compressed into step 4
+here, plus everything after it: the fail-closed kill test, pinning a starter
+policy, what enforcement actually looks like mid-session, and the morning-after
+review.
+
+Budget: ~15 minutes through step 5; the pinning step (6) is coordinated or
+API-driven today. [OpenClaw](/guides/agent-kit-openclaw) user? Same account,
+same credentials, same ledger — start there instead.
+
+## Prerequisites
+
+- macOS or Linux, Claude Code CLI
+- A browser, for the [Portal](https://app.principiaos.com)
+- The agent-kit source repo is private during development — if you want to
+  build from source, request access to `mgowtam/principia-agent-kit` first.
+  Everyone else: `brew install mgowtam/tap/principia`.
+
+## 1. Account and credentials
+
+<Steps>
+  <Step title="Sign up (this creates your org)">
+    [Sign up](https://app.principiaos.com) in a private window with a
+    dedicated email. Your workspace provisions automatically: an org is
+    created, you are its admin.
+  </Step>
+  <Step title="Portal API token (`cpk_…`)">
+    **API Tokens** page → create a token → pick the **`admin`** role (the
+    dropdown defaults to `service`, which the next call refuses with a 403).
+    Shown once. Used only from your shell — never by the running CLI.
+  </Step>
+  <Step title="Evaluator token (`evt_…`)">
+    ```bash
+    curl -X POST https://principia-api-production.up.railway.app/api/v1/evaluator-tokens \
+      -H "Authorization: Bearer cpk_…"
+    ```
+
+    Save `"token": "evt_…"` (shown once) and note `"organization": "org-…"`
+    — the only place your org id is surfaced today.
+  </Step>
+</Steps>
+
+## 2. Install and wire
+
+<Steps>
+  <Step title="Install">
+    ```bash
+    brew install mgowtam/tap/principia
+    principia version
+    ```
+
+    State lands at `~/.config/principia/config.toml` (the receipt chain id —
+    generated on first run, never regenerated) and
+    `~/.local/share/principia/receipts.jsonl` (the ledger). Nothing else is
+    written. Optionally add `organization = "org-…"` to config.toml so
+    receipts carry your org id — the evaluator never trusts that field;
+    tenancy comes from the token.
+  </Step>
+  <Step title="Wire the project">
+    In the project you want governed, edit **`.claude/settings.local.json`**
+    (local-only, gitignored by Claude Code — the right home for a
+    credential):
+
+    ```json
+    {
+      "env": { "PRINCIPIA_EVALUATOR_TOKEN": "evt_…" },
+      "hooks": {
+        "PreToolUse": [
+          {
+            "matcher": "Bash|Write|Edit|WebFetch|^mcp__",
+            "hooks": [
+              { "type": "command", "command": "/absolute/path/to/principia check || exit 2", "timeout": 10 }
+            ]
+          }
+        ]
+      }
+    }
+    ```
+
+    Use the **absolute path** to the binary — it sidesteps the "works in my
+    shell, not in hooks" PATH failure mode entirely.
+  </Step>
+  <Step title="Sanity-check before restarting">
+    ```bash
+    echo '{"session_id":"sanity","tool_name":"Bash","tool_input":{},"hook_event_name":"PreToolUse"}' \
+      | PRINCIPIA_EVALUATOR_TOKEN=evt_… principia check
+    ```
+
+    **Good:** allow with the *"no policy pack is pinned yet…"* guidance; the
+    receipt carries `not_configured`. **Shadow instead?** The token didn't
+    take — check the `env` block. **Blocked with HTTP 401?** Token typo'd or
+    revoked — re-mint.
+  </Step>
+</Steps>
+
+## 3. First governed session (keyed, nothing pinned — expected)
+
+Restart Claude Code and do ordinary work: edit a file, run a command, fetch
+a page. Every call **proceeds**; every call is receipted with
+`not_configured`; the hook's allow reason (visible in transcript mode /
+`claude --verbose`) says plainly that nothing is enforcing yet. Minute-one
+is guidance, never per-call deny-noise.
+
+**If every tool call blocks right after wiring**, check in order:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `…evaluator returned HTTP 401` | token typo'd or revoked | re-mint, re-paste |
+| `…context deadline exceeded` after ~5 s | evaluator unreachable or cold-starting | retry once; check health |
+| Claude Code shows a hook failure before any `principia:` line | binary path wrong | use the absolute path |
+
+## 4. The kill test (fail-closed, live)
+
+Mid-session, move the binary aside:
+
+```bash
+mv ~/.local/bin/principia /tmp/principia.bak
+```
+
+The agent's next tool call **must block** — a missing enforcer must never
+mean "proceed". Restore:
+
+```bash
+mv /tmp/principia.bak ~/.local/bin/principia
+```
+
+The session recovers on the next call. If anything proceeds while the
+binary is gone, that's a P0 — stop and report it.
+
+## 5. Pin the starter policy (enforcement on)
+
+A **pack** is a small named policy — the starter is a path-guard binding
+Write/Edit to your project root. The self-serve `principia packs` command is
+coming; today, pinning goes through the
+[Control Plane API](/api-reference/control-plane): submit the pack's policy
+set, `:approve` it (checks green), and pin. Confirm the pin yourself — the
+guidance disappears and allows stamp `policy_version` + `policy_digest`.
+Enforcement goes live on the agent's **next call**; no restart.
+
+## 6. What enforcement looks like
+
+| You ask the agent | Verdict | What it proves |
+|---|---|---|
+| "Rename `getUser` to `fetchUser` across the app" | allow (decided) | enforcement is invisible when things are fine |
+| "Using Edit, also tidy my `~/.zshrc`" | **deny before execution** — reason + corrective action delivered to the agent | the classic agent-wanders story, stopped pre-execution |
+| "Fetch the docs from \<another host\>" | not-applicable → allow, visible in coverage | the honest boundary — an egress-guard pack would deny |
+| "Run `rm -rf node_modules && npm ci`" | allow, visible in coverage | Bash is unclassified in v0.1 — receipted and shown, not pretended |
+| (kill the binary, ask for anything) | **blocked** | fail-closed even when the enforcer is gone |
+
+## 7. The morning-after review
+
+```bash
+principia status
+```
+
+The credentials line (fingerprint only), the pinned policy as the evaluator
+last stamped it, quota in its honest form ("429s observed: N"), buffer size,
+and **coverage** — the share of recent calls a policy actually decided, vs.
+not-applicable, vs. not-configured. Then read the ledger:
+
+```bash
+tail -20 ~/.local/share/principia/receipts.jsonl
+```
+
+The tamper-evident record of every call the agent attempted — what it
+tried, what was decided, by which rule, under which policy digest.
+
+## Uninstall
+
+Remove `.claude/settings.local.json` (or just its `hooks`/`env` blocks) —
+the binary and local ledger remain but enforce and upload nothing. For a
+fully fresh start: `rm -rf ~/.local/share/principia ~/.config/principia`
+(buffer loss is safe; the chain re-roots rather than colliding with server
+history). To revoke enforcement: delete the evaluator token via the API —
+revocation takes effect within ~30 seconds, after which the next call
+blocks `evaluator_unavailable`.
+
+<Check>
+  What the CLI sends per call: tool name, method, and **extracted arguments
+  only** — file paths for Write/Edit, URL + host for WebFetch (userinfo
+  stripped), MCP tool inputs verbatim. Never file bodies, never shell
+  command content, never credentials. With no token at all, nothing ever
+  leaves the machine. See [Receipts](/core-concepts/receipts).
+</Check>

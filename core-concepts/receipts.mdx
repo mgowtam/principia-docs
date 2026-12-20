@@ -1,0 +1,82 @@
+---
+title: "Receipts"
+description: "Every verdict becomes tamper-evident evidence: append-only, hash-chained, Ed25519 batch-signed, verifiable offline."
+icon: "receipt"
+---
+
+A deny you can't prove happened is a suggestion. Principia records a
+**receipt** for every decision — allows, denies, shadow calls, and every
+failure path alike — in an append-only ledger designed to survive both the
+agent and the passage of time.
+
+## What a receipt carries
+
+Identity (vendor, agent, session), the request representation
+(`method`, `host`, `path`, tool, **extracted arguments**, composite request
+digest), the verdict fields (`verdict`, code, fired `rule`, `reason`,
+`corrective_action`, `policy_version`, `policy_digest`), the coverage
+`outcome`, the shadow flag, and latency.
+
+**Payload discipline is part of the contract:** only extracted arguments and
+digests ever leave the machine — file paths and URLs (userinfo stripped),
+never file bodies, never shell command content, never credentials. Receipts
+are written *before* the decision is emitted, so an append failure can never
+change a verdict; the loss is counted and surfaced instead.
+
+## Tamper-evidence
+
+- **Hash-chained.** Each receipt stamps `chain_id`, a monotonic `seq`, and
+  `prev_hash`; its own `hash` is `SHA-256` over the canonical JSON with the
+  hash field excluded. Recompute any link, and any edit breaks the chain.
+- **Canonical hashing, pinned byte-for-byte.** A domain prefix
+  (`exgress.receipt.v1`), sorted keys, numeric token preservation (no float
+  reformatting), duplicate-key rejection. The identical discipline — and the
+  identical golden vectors — are shared by the gateway and the CLI, so a
+  receipt verifies the same way everywhere.
+- **Ed25519 batch signatures.** Every Nth receipt carries a batch checkpoint
+  signature over the chain prefix — `exgress verify` validates the whole
+  chain offline with nothing but the public key.
+- **The chain id is forever.** `chain_id` is generated once and never
+  regenerated — a regenerated id plus a reset sequence would collide with the
+  old chain on the server's dedupe key. Buffer loss re-roots honestly rather
+  than forging continuity.
+
+## Receipt codes
+
+| Code | Meaning |
+|---|---|
+| `ok` | Allowed — a policy decided it (`outcome: pass`) or didn't (`outcome: not-applicable`) |
+| `policy_violation` | Denied by policy; the receipt carries the rule |
+| `shadow` | Allowed, labeled, strictly local — no evaluator was contacted |
+| `not_configured` | Keyed, but no policy pinned yet — the guidance allow |
+| `evaluator_unavailable` | Unreachable, timeout, non-200, unusable body — **blocked**, fail-closed |
+| `quota_exceeded` | Rate limited — blocked |
+| `extraction_failed` | Arguments couldn't be classified — denied locally |
+| `malformed_input` | The hook payload wasn't parseable — blocked |
+| `internal` | An internal fault — internal failures are receipts, not exceptions |
+
+## The local ledger (agent-kit)
+
+The CLI writes receipts to one append-only JSONL file per machine
+(`~/.local/share/principia/receipts.jsonl`), single-writer under a lock,
+with rotation that bounds disk **without breaking the chain**: the
+already-synced prefix drops first (uploaded, not lost), losses are counted
+loudly, and the file is rewritten in place. A buffer whose tail sits below
+the sync watermark fails closed at open with a precise corruption error —
+external truncation is detected, not papered over.
+
+## Sync and consent
+
+Uploading receipts to your portal ledger is **batched and in sequence
+order**, so the watermark stays a contiguous prefix of the chain and advances
+only after a successful batch — an unreachable backend never loses a receipt.
+The first flush passes an explicit **consent gate** that names how many
+records would upload; shadow receipts (which contain extracted arguments)
+never leave the machine except through that consented flush.
+
+<Check>
+  See the receipts in action: [Quickstart](/quickstart) writes its first one
+  in step 2; the [Claude Code guide](/guides/agent-kit-claude-code) ends
+  with the morning-after review. For the egress side,
+  [exgress](/guides/exgress) signs and verifies the same format.
+</Check>

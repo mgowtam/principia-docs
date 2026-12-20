@@ -1,0 +1,167 @@
+---
+title: "Evaluate API"
+description: "POST /v1/evaluate — the enforcement verdict for every agent tool call, on the critical path, fail-closed."
+icon: "gavel"
+---
+
+The enforcement plane's entire reason to exist: called by
+[exgress](/guides/exgress) or the [`principia` CLI](/guides/agent-kit-claude-code)
+on **every** agent tool call, before it happens. Zero-I/O in-process — the
+pinned policy resolves from an in-memory index and a pure engine decides.
+
+**Base URL:** `https://eval.principiaos.com`
+
+## Authentication
+
+```
+Authorization: Bearer evt_<id>_<secret>
+```
+
+Evaluator tokens are minted by the [Control Plane API](/api-reference/control-plane)
+(`POST /api/v1/evaluator-tokens`, admin role). The token carries its own row
+id, so the evaluator verifies it with one lookup and one constant-time
+compare. Revocation takes effect within ~30 seconds (the token-cache TTL).
+
+## The request
+
+The wire contract is hook-spec v0.2 — the same open contract exgress speaks.
+Identity comes from the gateway-verified caller; arguments are what the
+per-tool extraction table pulled — **never raw bodies**.
+
+```json
+{
+  "identity": {
+    "vendor": "principia-cli",
+    "organization": "org-…",
+    "agent": "claude-code",
+    "session": "s1",
+    "claims": { "business_unit_id": "personal" }
+  },
+  "request": {
+    "method": "WRITE",
+    "host": "file",
+    "path": "/Users/you/project/src/main.go",
+    "query": "",
+    "digest": "<composite sha256>",
+    "tool": "Write"
+  },
+  "arguments": { "path": "/Users/you/project/src/main.go" }
+}
+```
+
+The composite `digest` is SHA-256 over the NUL-separated concatenation of
+`method`, `host`, `path`, `query`, and the canonical JSON of `arguments` —
+the arguments are the body-analogue; no raw bodies exist anywhere in the
+pipeline.
+
+## The responses
+
+Every response stamps `policy_version` (the human review unit) and
+`policy_digest` (the content-addressed replay anchor).
+
+<Tabs>
+  <Tab title="Allow">
+    ```json
+    {
+      "verdict": "allow",
+      "outcome": "pass",
+      "policy_version": "refund-policy-v3",
+      "policy_digest": "sha256:…"
+    }
+    ```
+
+    `outcome: "pass"` — a rule decided this. `outcome: "not-applicable"` —
+    no rule binds this tool; the allow is labeled honestly (see
+    [coverage](/core-concepts/receipts)).
+  </Tab>
+  <Tab title="Deny with corrective action">
+    ```json
+    {
+      "verdict": "deny",
+      "rule": "refund.per_call_limit.tier2",
+      "reason": "Refund of 12000.00 exceeds the per-call limit of 5000.00 for this agent.",
+      "corrective_action": "Retry with amount <= 5000.00, or route to tier-1 approval.",
+      "policy_version": "refund-policy-v3",
+      "policy_digest": "sha256:…"
+    }
+    ```
+
+    The agent reads `corrective_action` and self-corrects: the retry at
+    $4,500 is allowed.
+  </Tab>
+  <Tab title="Structured deny (indeterminate)">
+    ```json
+    {
+      "verdict": "deny",
+      "rule": "refund.per_call_limit.tier2",
+      "reason": "unresolved-input: amount could not be resolved to a bounded concept",
+      "corrective_action": "Retry with an explicit numeric amount.",
+      "policy_version": "refund-policy-v3",
+      "policy_digest": "sha256:…"
+    }
+    ```
+
+    A policy-reachable failure is a policy denial — never an exception.
+  </Tab>
+</Tabs>
+
+## Errors
+
+| Status | Body | Gateway/CLI renders |
+|---|---|---|
+| `401` | `{"error":{"code":"unauthorized","message":"invalid or missing evaluator token"}}` | `evaluator_unavailable` **deny** — fail-closed |
+| `422` | malformed body | evaluator failure — deny |
+| `500` | service-level fault | `evaluator_unavailable` **deny** |
+
+There is no fail-open mode anywhere in this path: an unreachable, slow, or
+broken evaluator denies. See [Enforcement](/core-concepts/enforcement).
+
+## Policy reconcile (operator endpoints)
+
+Management-token protected; for operating a deployment, not for agents.
+
+<AccordionGroup>
+  <Accordion title="GET /v1/compiled-policies">
+    The desired-vs-actual view per organization — the current pin against
+    the in-memory loaded policy. `loaded == pinned` on every row is the
+    health gate before enabling enforcement.
+
+    ```json
+    [
+      {
+        "organization": "org-meridian",
+        "pinned_digest": "sha256:…",
+        "loaded_digest": "sha256:…",
+        "policy_version": "refund-policy-v3",
+        "n_rows": 14,
+        "loaded_at": "2026-12-15T09:20:41Z"
+      }
+    ]
+    ```
+  </Accordion>
+  <Accordion title="POST /v1/compiled-policies:reload">
+    Names an organization + the digest the operator expects to be pinned. The
+    evaluator asserts the digest **is** the current pin (`409 pin_mismatch`
+    otherwise), fetches and hash-verifies the compiled policy, and swaps it
+    into memory atomically. No policy bytes ever travel over the wire, and
+    **every failure mode keeps the previous policy serving**.
+
+    ```json
+    { "organization": "org-meridian", "compiled_policy_digest": "sha256:…" }
+    ```
+  </Accordion>
+  <Accordion title="GET /health · GET /health/deps">
+    `/health` — liveness. `/health/deps` — readiness: policies loaded per
+    organization (must equal organizations configured) and the event
+    outbox's size, drop counter, and last-drain time.
+
+    ```json
+    {
+      "status": "ok",
+      "policies_loaded": 1,
+      "organizations_configured": 1,
+      "outbox": { "size": 12, "dropped_total": 0, "last_drain": "2026-12-15T09:20:36Z" }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

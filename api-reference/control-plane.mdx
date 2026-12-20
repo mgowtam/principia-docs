@@ -1,0 +1,101 @@
+---
+title: "Control Plane API"
+description: "Tenancy, call logs, policy sets, approvals, pins, events, and credentials — everything behind the Portal."
+icon: "server"
+---
+
+The Control Plane API is the authoring plane: register recorded agent
+traffic, submit policy sets for review, approve and pin them, and manage
+credentials. It deliberately sits **outside** the agent's request path —
+enforcement never depends on this service being up.
+
+**Base URL:** `https://principia-api-production.up.railway.app`
+
+## Authentication
+
+Everything under `/api/v1` requires a key:
+
+```
+Authorization: Bearer cpk_<key_id>_<secret>
+```
+
+Keys are minted from the [Portal](https://app.principiaos.com) (**API
+Tokens** page) or via this API itself, and are shown once — only the hash is
+stored. Tenancy is resolved **from the key**: no organization id appears in
+any path or body, and a cross-tenant lookup is a `404` indistinguishable
+from "never existed".
+
+### Roles
+
+Roles are a ladder — each role includes everything below it:
+
+| Role | Can |
+|---|---|
+| `auditor` | Read anything: call logs, policy sets, pins, events, audit trail |
+| `service` | + upload call logs, submit policy sets |
+| `admin` | + approve/reject/retire/pin, issue and revoke keys and evaluator tokens, emit manual events |
+
+## Error envelope
+
+Every error shares one envelope:
+
+```json
+{ "error": { "code": "…", "message": "…", "details": {} } }
+```
+
+## Endpoints
+
+| Endpoint | Roles | What it does |
+|---|---|---|
+| `POST /api/v1/call-logs` | service, admin | Register a call log (JSONL or exgress receipts export); returns the day-one data-quality profile. Idempotent by content |
+| `GET /api/v1/call-logs` · `GET /api/v1/call-logs/{id}` | any | List (summaries), read (with the profile) |
+| `POST /api/v1/policy-sets` | service, admin | Submit domain model + policy set (+ rulebook); runs the three checks, creates a numbered draft |
+| `GET /api/v1/policy-sets` · `GET /api/v1/policy-sets/{version}` | any | List, read with the stored check results |
+| `POST /api/v1/policy-sets/{version}:approve` | admin | Compile, persist insert-only, append the pin. Refused (`409`) while any check fails or the digest has drifted |
+| `POST /api/v1/policy-sets/{version}:reject` · `:retire` · `:pin` | admin | Reject with notes; retire an approved version; re-pin an approved version (rollback) |
+| `GET /api/v1/policy-pins` | any | The append-only pin history, newest first |
+| `POST /api/v1/events` · `GET /api/v1/events` | admin writes, any reads | The onboarding events ledger. Manual stages only through the API — system stages are the platform's |
+| `GET /api/v1/events/ttfe` | any | Time-to-first-enforcement metrics from the ledger |
+| `POST /api/v1/evaluator-tokens` · `GET` · `DELETE /{id}` | admin | Issue, list, revoke the enforcement plane's `evt_` bearer tokens |
+| `POST /api/v1/api-keys` · `GET` · `DELETE /{id}` | admin | Issue, list, revoke API keys — by the public `kid_…`, never the secret |
+| `GET /api/v1/audit-log` | any | The organization's audit trail |
+| `GET /health` · `/health/db` · `/health/deps` | none | Liveness, Postgres, readiness (object store, signing-key presence) |
+
+Every list takes `limit` (default 100, at most 1,000) and returns the most
+recent rows, newest first — except `/api/v1/events`, oldest first, so the
+page still ends at the latest event.
+
+## Walkthrough
+
+The four calls that take an organization from empty to enforcing:
+
+```bash
+# 1. Register recorded traffic (idempotent by content).
+curl -X POST https://principia-api-production.up.railway.app/api/v1/call-logs \
+  -H "Authorization: Bearer $ADMIN" \
+  -F source=jsonl -F file=@calls.jsonl
+
+# 2. Submit a policy set for review; read the three check results in the response.
+curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets \
+  -H "Authorization: Bearer $ADMIN" \
+  -F label=margin-policy-v1 -F call_log_id=clg_… \
+  -F domain_model=@domain-model.json -F policy=@policy-set.json -F rulebook=@rulebook.md
+
+# 3. After review: approve. Refused with 409 unless all checks are green
+#    and the digest still matches what the checks examined.
+curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets/1:approve \
+  -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+  -d '{"notes": "reviewed with the risk owner"}'
+
+# 4. Rollback later is another pin row — history is never rewritten.
+curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets/1:pin \
+  -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
+  -d '{"digest": "sha256:…"}'
+```
+
+<Check>
+  Once a policy is pinned, the enforcement plane serves it on the next call.
+  See the [Evaluate API](/api-reference/evaluate) for the verdict contract,
+  or the [Claude Code guide](/guides/agent-kit-claude-code) to see it act on
+  a live agent.
+</Check>
