@@ -70,15 +70,27 @@
         "tab": "Guides",
         "pages": [
           {
-            "group": "Egress Gateway",
-            "pages": ["guides/exgress"]
-          },
-          {
-            "group": "Local Agents",
+            "group": "Govern local coding agents",
             "pages": [
               "guides/agent-kit-claude-code",
               "guides/agent-kit-openclaw"
             ]
+          },
+          {
+            "group": "Defend cloud sandboxes",
+            "pages": ["guides/exgress"]
+          },
+          {
+            "group": "Enforce spend limits",
+            "pages": ["guides/spend-guardrail"]
+          },
+          {
+            "group": "Keep agents in bounds",
+            "pages": ["guides/path-guard"]
+          },
+          {
+            "group": "Audit what the agent did",
+            "pages": ["guides/overnight-audit"]
           }
         ]
       }

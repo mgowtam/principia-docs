@@ -1,0 +1,76 @@
+---
+title: "Run overnight, audit in the morning"
+description: "The unattended-agent pattern, made accountable: fail-closed during the run, a tamper-evident trail in the morning."
+icon: "moon-star"
+---
+
+**The scenario:** Friday afternoon, you hand the agent a small refactor
+ticket and let it run unattended overnight. Unattended is exactly when you
+want two properties: nothing catastrophic can happen *while you're gone*,
+and everything that did happen is *provable when you're back*.
+
+**The outcome you want:** a governed session — every tool call evaluated
+before it happened, every verdict receipted — and a five-minute morning
+review that tells you what the agent tried, what was decided, and by which
+rule.
+
+## During the run
+
+- **Every call is pre-execution evaluated.** Allows proceed; denies block
+  with a reason and corrective action the agent narrates. With a
+  [path-guard](/guides/path-guard) pinned, the wander case (`~/.zshrc`,
+  SSH configs) is stopped at the tool call.
+- **Failures block, they don't pass.** Evaluator unreachable, timeout,
+  quota, a killed binary — the call is denied. There is no fail-open mode,
+  so "the enforcer broke at 2am" degrades to "the agent got stuck", not
+  "the agent ran unbounded".
+- **Payload discipline holds at 2am too.** Receipts carry extracted
+  arguments — file paths, URLs — never file bodies or shell content.
+
+## The morning-after review (5 minutes)
+
+<Steps>
+  <Step title="Coverage and posture">
+    ```bash
+    principia status
+    ```
+
+    The credentials line (fingerprint only), the pinned policy as the
+    evaluator last stamped it, quota in its honest form ("429s observed: N"),
+    buffer size, and **coverage** — the share of recent calls a policy
+    actually decided, vs. not-applicable, vs. not-configured. If coverage
+    says the pack decided almost nothing, that's the finding.
+  </Step>
+  <Step title="Read the trail">
+    ```bash
+    tail -50 ~/.local/share/principia/receipts.jsonl
+    ```
+
+    One hash-chained JSON line per tool call: what was attempted, the
+    verdict, the fired rule, the policy digest it was decided under, and
+    latency. Denies carry the reason; failures carry their failure code —
+    including every blocked call from the night.
+  </Step>
+  <Step title="Verify the trail (when it matters)">
+    The ledger is append-only and hash-chained; `verify` recomputes every
+    link offline. If a number in the morning review matters — an incident,
+    a compliance question — the chain turns "trust me" into "check it".
+    See [Receipts](/core-concepts/receipts).
+  </Step>
+</Steps>
+
+## Why the trail is trustworthy
+
+Receipts are written **before** the decision is emitted, so an append
+failure can never change a verdict. The chain id is generated once and never
+regenerated — buffer loss re-roots honestly instead of forging continuity.
+And the first upload to your portal ledger passes an explicit consent gate
+that names exactly how many records would leave the machine.
+
+<Check>
+  Setup lives in the [Quickstart](/quickstart); the full local-agent journey
+  (credentials, wiring, kill test) is the
+  [Claude Code guide](/guides/agent-kit-claude-code). The demo beats in
+  "What enforcement looks like" there are exactly the overnight script:
+  refactor allowed, wander denied, boundaries visible, morning review.
+</Check>

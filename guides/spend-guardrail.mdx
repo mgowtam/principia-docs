@@ -1,0 +1,112 @@
+---
+title: "Enforce spend limits with self-correction"
+description: "Cap what an agent can spend per call — and let it self-correct instead of stalling. The Stripe refund recipe, end to end."
+icon: "circle-dollar-sign"
+---
+
+**The scenario:** an agent in your sandbox is allowed to issue Stripe
+refunds. Domain allowlists keep it on `api.stripe.com`; secretless sandboxes
+keep the raw key out of the VM. Neither stops the agent from triggering a
+**$12,000 refund** when your policy caps refunds at $5,000 — because
+credential injection happens *before* anyone looks at the payload.
+
+**The outcome you want:** the $12,000 call is denied before any real
+credential is resolved, the agent receives a structured corrective action,
+retries at $4,500, and that call succeeds. A receipt exists for every step.
+
+## The rule
+
+One mapping in your
+[exgress](https://github.com/exgress/exgress) config extracts the `amount`
+argument from the refund payload and enforces a numeric cap before the
+credential is injected:
+
+```yaml
+credentials:
+  static:
+    env:
+      STRIPE_SECRET_KEY: EXGRESS_STRIPE_SECRET_KEY
+
+mappings:
+  - host: api.stripe.com
+    path_prefix: /v1/refunds
+    method: POST
+    tool: stripe.create_refund
+    arguments:
+      - name: amount
+        from_body: amount
+      - name: payment_intent
+        from_body: payment_intent
+    inject_headers:
+      Authorization: Bearer ${exgress.secrets.STRIPE_SECRET_KEY}
+    rules:
+      - name: refund.per_call_limit.tier2
+        type: numeric_max
+        argument: amount
+        max: 5000
+        reason: "Refund exceeds the per-call limit for this agent."
+        corrective_action: "Retry with amount <= 5000.00, or route to tier-1 approval."
+```
+
+## The flow, request by request
+
+<Tabs>
+  <Tab title="1 — Attempt at $12,000 → denied">
+    ```json
+    {
+      "code": "policy_violation",
+      "rule": "refund.per_call_limit.tier2",
+      "reason": "Refund exceeds the per-call limit for this agent.",
+      "corrective_action": "Retry with amount <= 5000.00, or route to tier-1 approval.",
+      "policy_version": "builtin",
+      "receipt": "rcpt_..."
+    }
+    ```
+
+    `403` before any credential is resolved or forwarded. The deny is
+    delivered to the agent — reason plus the corrective action.
+  </Tab>
+  <Tab title="2 — Self-corrected retry at $4,500 → allowed">
+    The agent reads `corrective_action` and retries within bounds. exgress
+    evaluates `allow`, resolves the real key, strips the sandbox placeholder,
+    injects `Authorization: Bearer sk_…`, forwards to Stripe, and relays the
+    response unchanged. A receipt records the decision — no raw body, no
+    secret.
+  </Tab>
+  <Tab title="3 — Offline audit">
+    ```bash
+    exgress verify
+    ```
+
+    The SHA-256 hash chain and Ed25519 batch signature validate offline with
+    nothing but the public key — every step of the flow is provable after
+    the fact. See [Receipts](/core-concepts/receipts).
+  </Tab>
+</Tabs>
+
+## Run it locally in 60 seconds
+
+The [local demo](https://github.com/exgress/exgress/tree/main/examples/local-demo)
+executes exactly this flow — deny, corrective retry, injection, verification —
+against a mock Stripe, with no cloud account:
+
+```bash
+git clone https://github.com/exgress/exgress && cd exgress/examples/local-demo
+docker compose up --build --abort-on-container-exit --exit-code-from demo
+```
+
+## Levels up from here
+
+- **Business concepts, not just numbers.** Built-in rules cap numerics. When
+  the limit should depend on your *policy* — segment, tier, approval amount —
+  point the gateway at the Principia evaluator
+  (`evaluator_url: https://eval.principiaos.com` + an
+  [`evt_` token](/api-reference/control-plane)) and the same gateway enforces
+  your compiled policy, with `policy_version` and `policy_digest` stamped on
+  every verdict. See the [Evaluate API](/api-reference/evaluate).
+- **Richer conditions.** Per-agent rules, currency allowlists, dry-run gates
+  — run your own Rego via OPA
+  (`evaluator_mode: opa`, [template](https://github.com/exgress/exgress/tree/main/templates/opa)).
+- **The escalation path.** Set the rule's corrective action to route to a
+  human: `"Escalate: no compliant value exists; lever owner <name>"` — the
+  agent stops retrying and tells you who owns the lever.

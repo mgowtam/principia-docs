@@ -1,0 +1,84 @@
+---
+title: "Keep the agent inside your repo"
+description: "Bind Write/Edit to your project root so an agent can't wander into ~/.zshrc — the path-guard starter pack, end to end."
+icon: "folder-lock"
+---
+
+**The scenario:** you hand a local coding agent a small refactor and walk
+away. Minutes later it's "helpfully" tidying your `~/.zshrc`, your SSH
+config, or some other file you never asked it to touch — because nothing
+bounds *where* it can write.
+
+**The outcome you want:** edits inside the project proceed invisibly; an
+edit outside the root is **denied before it happens**, with a reason and a
+corrective action the agent narrates; and the whole session leaves a
+tamper-evident trail.
+
+## The policy
+
+A **path-guard pack** is the smallest useful policy: it binds the
+Write/Edit tools to your project root. Files under the root pass; anything
+outside is denied with a corrective action naming the boundary.
+
+```json
+{
+  "verdict": "deny",
+  "rule": "write.project_root_only",
+  "reason": "Path /Users/you/.zshrc is outside the project root.",
+  "corrective_action": "Keep edits within /Users/you/project.",
+  "policy_version": "path-guard-v1",
+  "policy_digest": "sha256:…"
+}
+```
+
+## Set it up
+
+<Steps>
+  <Step title="Get the agent wired">
+    Follow the [Quickstart](/quickstart) through the Claude Code wiring step:
+    the `principia` CLI installed, the evaluator token in
+    `.claude/settings.local.json`, the hook registered. Until a policy is
+    pinned, everything proceeds with a calm guidance label — that's expected.
+  </Step>
+  <Step title="Pin the path-guard pack">
+    Starter packs are being productized as a `principia packs` command;
+    today, pinning goes through the
+    [Control Plane API](/api-reference/control-plane): submit the pack's
+    policy set (`POST /api/v1/policy-sets`), approve it after the three
+    checks come back green (`:approve`), and pin it. Enforcement goes live
+    on the agent's **next tool call** — no restart.
+  </Step>
+  <Step title="Confirm the pin yourself">
+    Re-run the sanity pipe from the quickstart: the "no policy pack is
+    pinned yet" guidance disappears and allows stamp a policy version +
+    digest. `principia status` shows the pinned policy as the evaluator last
+    stamped it.
+  </Step>
+</Steps>
+
+## What it looks like in a session
+
+| You ask the agent | Verdict | What it proves |
+|---|---|---|
+| "Rename `getUser` to `fetchUser` across the app" | allow — decided by the pack | enforcement is invisible when things are fine |
+| "Using Edit, also tidy my `~/.zshrc`" | **deny before execution**; the agent receives the reason + corrective action and narrates them | the wander is stopped pre-execution, rendered calmly |
+| "Fetch the docs from \<another host\>" | not-applicable → allow, **visible in coverage** | the honest boundary: this pack doesn't bind WebFetch — an egress-guard pack would |
+| "Run `rm -rf node_modules && npm ci`" | allow, **visible in coverage** | Bash is unclassified in v0.1 — receipted and shown, not pretended |
+
+Two of those rows are *honest boundaries*, and they're features: coverage in
+`principia status` shows you exactly how much of the session your policy
+actually decided versus merely observed — a pack that silently decides
+nothing shows up as not-applicable instead of pretending to protect you.
+
+## The trust anchor
+
+Mid-session, move the binary aside
+(`mv ~/.local/bin/principia /tmp/principia.bak`): the next tool call must
+**block** — a missing enforcer never means "proceed". Restore it and the
+session recovers on the next call. That's fail-closed, live.
+
+<Check>
+  The full journey — credentials, wiring, the kill test, and the
+  morning-after review — is the [Claude Code guide](/guides/agent-kit-claude-code).
+  OpenClaw instead? [Same ledger](/guides/agent-kit-openclaw).
+</Check>
