@@ -23,75 +23,49 @@
     "dark": "/logo/dark.svg"
   },
   "navigation": {
-    "tabs": [
+    "pages": [
       {
-        "tab": "Get Started",
+        "group": "Get Started",
+        "pages": ["index", "quickstart"]
+      },
+      {
+        "group": "Core Concepts",
         "pages": [
-          {
-            "group": "Introduction",
-            "pages": ["index", "quickstart"]
-          }
+          "core-concepts/semantic-firewall",
+          "core-concepts/lifecycle",
+          "core-concepts/policy-chain",
+          "core-concepts/enforcement",
+          "core-concepts/receipts"
         ]
       },
       {
-        "tab": "Core Concepts",
+        "group": "Govern local coding agents",
         "pages": [
-          {
-            "group": "The Model",
-            "pages": [
-              "core-concepts/semantic-firewall",
-              "core-concepts/lifecycle"
-            ]
-          },
-          {
-            "group": "Policy & Enforcement",
-            "pages": [
-              "core-concepts/policy-chain",
-              "core-concepts/enforcement",
-              "core-concepts/receipts"
-            ]
-          }
+          "guides/agent-kit-claude-code",
+          "guides/agent-kit-openclaw"
         ]
       },
       {
-        "tab": "API Reference",
-        "pages": [
-          {
-            "group": "Control Plane",
-            "pages": ["api-reference/control-plane"]
-          },
-          {
-            "group": "Enforcement",
-            "pages": ["api-reference/evaluate"]
-          }
-        ]
+        "group": "Defend cloud sandboxes",
+        "pages": ["guides/exgress"]
       },
       {
-        "tab": "Guides",
+        "group": "Enforce spend limits",
+        "pages": ["guides/spend-guardrail"]
+      },
+      {
+        "group": "Keep agents in bounds",
+        "pages": ["guides/path-guard"]
+      },
+      {
+        "group": "Audit what the agent did",
+        "pages": ["guides/overnight-audit"]
+      },
+      {
+        "group": "API Reference",
         "pages": [
-          {
-            "group": "Govern local coding agents",
-            "pages": [
-              "guides/agent-kit-claude-code",
-              "guides/agent-kit-openclaw"
-            ]
-          },
-          {
-            "group": "Defend cloud sandboxes",
-            "pages": ["guides/exgress"]
-          },
-          {
-            "group": "Enforce spend limits",
-            "pages": ["guides/spend-guardrail"]
-          },
-          {
-            "group": "Keep agents in bounds",
-            "pages": ["guides/path-guard"]
-          },
-          {
-            "group": "Audit what the agent did",
-            "pages": ["guides/overnight-audit"]
-          }
+          "api-reference/control-plane",
+          "api-reference/evaluate"
         ]
       }
     ],
