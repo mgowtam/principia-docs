@@ -16,7 +16,39 @@ begins on the next call after a pin exists (step 6).
 
 Prerequisites: a running OpenClaw Gateway (`~/.openclaw/` exists), the
 `openclaw` CLI, and the [portal](https://app.principiaos.com) for signup.
-You'll restart the Gateway once (step 2) — do it between agent runs.
+You'll restart the Gateway once (step 2) — do it between agent runs. How:
+[Restarting the Gateway](#restarting-the-gateway).
+
+## Restarting the Gateway
+
+Which restart applies depends on how the Gateway runs on your machine.
+`~/.openclaw/bin/openclaw gateway status` tells you whether a service is
+installed — `Service unit not found` means the app or a foreground run
+owns the Gateway (if you didn't start it in a terminal, it's the app).
+
+- **OpenClaw desktop app** (macOS default): the Gateway is a child process
+  of the app — quit OpenClaw from the menu bar and reopen it. There is no
+  service for the CLI to bounce in this setup.
+- **Service install** (Linux, or `openclaw gateway install` on macOS):
+
+  ```bash
+  ~/.openclaw/bin/openclaw gateway restart   # = openclaw daemon restart
+  ```
+
+  `gateway stop` / `gateway start` also work; `daemon status` shows the
+  service install state.
+- **Foreground** (dev): stop with Ctrl-C, then `openclaw gateway run`
+  again — `--force` reclaims the port if a stale process is holding it.
+
+Verify after any restart:
+
+```bash
+~/.openclaw/bin/openclaw gateway health
+```
+
+If something is off, `openclaw doctor` runs health checks with quick fixes.
+Gateway-level config and `env` edits apply only at process start;
+`plugins reload <name>` re-reads the plugin's config and code.
 
 ## 1. Account and credentials
 
@@ -43,7 +75,8 @@ You'll restart the Gateway once (step 2) — do it between agent runs.
     "env": { "vars": { "PRINCIPIA_EVALUATOR_TOKEN": "evt_…" } }
     ```
 
-    Restart the Gateway — env applies at process start, not on reload.
+    Restart the Gateway — env applies at process start, not on reload
+    ([Restarting the Gateway](#restarting-the-gateway)).
   </Step>
   <Step title="Install the CLI and sanity-check">
     ```bash
@@ -132,7 +165,8 @@ the kill test — applies verbatim.
 ## Uninstall
 
 `plugins disable principia-gate` (or remove the config block) + remove the
-`env.vars` entry from the Gateway config + restart. The CLI and local ledger
+`env.vars` entry from the Gateway config + restart
+([Restarting the Gateway](#restarting-the-gateway)). The CLI and local ledger
 remain but enforce and upload nothing.
 
 <Check>
