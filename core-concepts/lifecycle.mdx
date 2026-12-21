@@ -27,14 +27,14 @@ flowchart LR
 ## 1. Submit the draft
 
 A policy set submission carries three content-addressed files — the **domain
-model**, the **policy set**, and optionally the **rulebook** — plus the call
-log it was authored against. Submission runs three deterministic checks and
-stores the results with the draft:
+model**, the **policy set**, and optionally the **rulebook** — plus,
+optionally, the **call log** it was authored against. Submission runs three
+deterministic checks and stores the results with the draft:
 
 | Check | What it proves |
 |---|---|
 | **Compile** | The policy set compiles cleanly against the domain model (strictest-wins resolution; unsatisfiable pairs are rejected here, not at 2am in production) |
-| **Mapping lint** | Every concept's parameter path actually exists in the recorded traffic profile |
+| **Mapping lint** | Every concept's parameter path actually exists in the recorded traffic profile. With no call log attached the check is reported as **skipped** — the residual risk (an unresolvable mapping denies its tool at runtime, fail-closed) is stated in the result |
 | **Traceability** | Every rule traces to a rulebook entry — no orphan rules |
 
 A policy that compiles to more than 20,000 rows is refused at submission —

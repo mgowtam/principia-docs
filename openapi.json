@@ -1239,6 +1239,78 @@
           }
         ]
       }
+    },
+    "/api/v1/waitlist": {
+      "get": {
+        "tags": [
+          "waitlist"
+        ],
+        "summary": "Waitlist demand summary (admin)",
+        "description": "Total signups and counts by source \u2014 the \u00a78 demand metric. Rows and\nemails never leave the database: see the module docstring for why the\nadmin gate is not a license to read them.",
+        "operationId": "waitlist_demand_api_v1_waitlist_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistSummaryResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "waitlist"
+        ],
+        "summary": "Join the GA-interest waitlist",
+        "description": "201 for a first signup; 200 when the email is already on the list \u2014\nthe row is a set member, not a log line, so the re-signup updates the\ntier interest (`source`) in place and, given a credential, links the\norganization.",
+        "operationId": "join_waitlist_api_v1_waitlist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistSignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistSignupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1562,18 +1634,24 @@
             "title": "Label"
           },
           "call_log_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Call Log Id"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Log Id",
+            "description": "The call log the version was authored against \u2014 it anchors the mapping-lint check, which verifies each mapping against the argument shapes actually observed (a mapping that can never resolve would deny every matched call at runtime). Omit when there is none yet: mapping-lint is then reported as skipped, and approval is held to compile + traceability only."
           }
         },
         "type": "object",
         "required": [
           "domain_model",
           "policy",
-          "label",
-          "call_log_id"
+          "label"
         ],
         "title": "Body_submit_api_v1_policy_sets_post"
       },
@@ -2551,6 +2629,95 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WaitlistSignupRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "web"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "WaitlistSignupRequest",
+        "description": "A GA-interest waitlist signup (credits PRD \u00a76.6 W1/W2). `extra=\"forbid\"`\nis doing security work here, not just hygiene: `org_id` is deliberately\nNOT a field \u2014 tenancy comes only from a verified bearer, and an accepted\nbody field would let an anonymous visitor stamp someone else's\norganization onto their signup."
+      },
+      "WaitlistSignupResponse": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "exists"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "source",
+          "org_id",
+          "created_at",
+          "status"
+        ],
+        "title": "WaitlistSignupResponse"
+      },
+      "WaitlistSummaryResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "by_source": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "by_source"
+        ],
+        "title": "WaitlistSummaryResponse",
+        "description": "The demand metric (\u00a78): how many people, from where, interested in\nwhich tier. Aggregates only \u2014 deliberately no rows, no emails: the\nadmin role belongs to every tenant's admin, and a row-level read here\nwould disclose other organizations' (and anonymous visitors') emails\nacross tenants (NFR-C3). The GA announcement list is an operator read\nfrom the database, not an API surface."
       }
     },
     "securitySchemes": {
@@ -2559,11 +2726,5 @@
         "scheme": "bearer"
       }
     }
-  },
-  "servers": [
-    {
-      "url": "https://principia-api-production.up.railway.app",
-      "description": "Production"
-    }
-  ]
+  }
 }
