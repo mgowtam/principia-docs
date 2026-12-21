@@ -70,8 +70,16 @@
             "pages": ["api-reference/control-plane"]
           },
           {
+            "group": "Control Plane Endpoints",
+            "openapi": "api-reference/openapi/control-plane.json"
+          },
+          {
             "group": "Enforcement",
             "pages": ["api-reference/evaluate"]
+          },
+          {
+            "group": "Evaluator Endpoints",
+            "openapi": "api-reference/openapi/evaluate.json"
           }
         ]
       }

@@ -1,0 +1,2897 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Principia Control Plane API",
+    "description": "Policy sets, pins, evaluator tokens, API keys, call logs, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped).",
+    "version": "0.2.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Health Get"
+                }
+              }
+            }
+          }
+        },
+        "description": "Unauthenticated liveness probe. Answers 200 while the process is up."
+      }
+    },
+    "/health/db": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Postgres is reachable",
+        "operationId": "health_db_health_db_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Health Db Health Db Get"
+                }
+              }
+            }
+          }
+        },
+        "description": "Unauthenticated. Verifies the database connection."
+      }
+    },
+    "/health/deps": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness: object store reachable, signing key present",
+        "description": "503 when a *required* dependency is down.",
+        "operationId": "health_deps_health_deps_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDepsResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthDepsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/call-logs": {
+      "post": {
+        "tags": [
+          "call-logs"
+        ],
+        "summary": "Register a call log (JSONL or exgress receipts export)",
+        "description": "Registers the upload as a call log, or returns the existing log when\nthe same bytes were already registered. Idempotent by content.",
+        "operationId": "ingest_call_log_api_v1_call_logs_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_ingest_call_log_api_v1_call_logs_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLogResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "call-logs"
+        ],
+        "summary": "List call logs",
+        "description": "The most recent call logs, newest first, without their profiles.",
+        "operationId": "list_call_logs_api_v1_call_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CallLogSummary"
+                  },
+                  "title": "Response List Call Logs Api V1 Call Logs Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/call-logs/{call_log_id}": {
+      "get": {
+        "tags": [
+          "call-logs"
+        ],
+        "summary": "Get a call log",
+        "operationId": "get_call_log_api_v1_call_logs__call_log_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "call_log_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Call Log Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallLogResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "The full day-one data-quality profile: tool histogram, argument shapes, and the quarantine report."
+      }
+    },
+    "/api/v1/policy-sets": {
+      "post": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Submit a policy set (runs the three policy checks)",
+        "description": "Creates a numbered draft version and returns its policy-check results.\nAn identical full resubmission returns the existing draft, unchanged.",
+        "operationId": "submit_api_v1_policy_sets_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_submit_api_v1_policy_sets_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "List policy-set versions",
+        "description": "Versions newest first.",
+        "operationId": "list_policy_sets_api_v1_policy_sets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PolicySetSummary"
+                  },
+                  "title": "Response List Policy Sets Api V1 Policy Sets Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policy-sets/{version}": {
+      "get": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Get a policy-set version",
+        "description": "A policy-set version with the stored results of its policy checks — what\na reviewer reads to walk the traceability and the not-enforceable list.",
+        "operationId": "get_policy_set_api_v1_policy_sets__version__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicySetResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policy-sets/{version}:approve": {
+      "post": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Approve a draft: compile, persist the compiled policy, pin it",
+        "description": "Refused (409) while any policy check fails. The compiled policy goes\nlive on the data plane at its next reload or restart.",
+        "operationId": "approve_api_v1_policy_sets__version__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LifecycleRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policy-sets/{version}:reject": {
+      "post": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Reject a draft, with notes",
+        "operationId": "reject_api_v1_policy_sets__version__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LifecycleRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Records the rejection (with review notes) and ends the version's lifecycle without pinning."
+      }
+    },
+    "/api/v1/policy-sets/{version}:retire": {
+      "post": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Retire an approved version (history is never deleted)",
+        "operationId": "retire_api_v1_policy_sets__version__retire_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/LifecycleRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LifecycleResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Retires a previously approved version."
+      }
+    },
+    "/api/v1/policy-sets/{version}:pin": {
+      "post": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Re-pin an approved version's compiled policy (rollback)",
+        "description": "Appends a pin row pointing at any *approved* version's compiled policy.\nA retired version cannot be re-pinned: resubmit it as a new version.",
+        "operationId": "pin_api_v1_policy_sets__version__pin_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policy-pins": {
+      "get": {
+        "tags": [
+          "policy-pins"
+        ],
+        "summary": "The organization's pin history",
+        "description": "Newest first, so the first entry is the current pin.",
+        "operationId": "list_pins_api_v1_policy_pins_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PolicyPinResponse"
+                  },
+                  "title": "Response List Pins Api V1 Policy Pins Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Emit a manual onboarding stage",
+        "operationId": "emit_event_api_v1_events_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmitEventRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingEventResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Records one onboarding stage for the organization."
+      },
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "The organization's timeline, oldest first",
+        "description": "The most recent `limit` milestones, oldest first — a bounded read that\nstill ends where the ledger does.",
+        "operationId": "list_events_api_v1_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to one stage.",
+              "title": "Stage"
+            },
+            "description": "Filter to one stage."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OnboardingEventResponse"
+                  },
+                  "title": "Response List Events Api V1 Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/ttfe": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Time to first evidence, measured from the ledger",
+        "description": "`pack_signed − docs_received`, from the first occurrence of each\n(NFR-C1). Not derivable until both milestones are on the ledger.",
+        "operationId": "ttfe_api_v1_events_ttfe_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TtfeResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/evaluator-tokens": {
+      "post": {
+        "tags": [
+          "evaluator-tokens"
+        ],
+        "summary": "Issue an evaluator token (shown once)",
+        "operationId": "issue_token_api_v1_evaluator_tokens_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluatorTokenCreatedResponse"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates an `evt_` evaluator token for the organization. Requires the `admin` role (`service` is rejected). The full token — 93 characters, `evt_<24hex>_<64hex>` — appears exactly once in this response and is never recoverable. Store it immediately and completely; the id-only head alone is not a credential."
+      },
+      "get": {
+        "tags": [
+          "evaluator-tokens"
+        ],
+        "summary": "List evaluator tokens",
+        "description": "The organization's tokens, newest first — metadata only, never a token.",
+        "operationId": "list_tokens_api_v1_evaluator_tokens_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluatorTokenResponse"
+                  },
+                  "title": "Response List Tokens Api V1 Evaluator Tokens Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/evaluator-tokens/{token_id}": {
+      "delete": {
+        "tags": [
+          "evaluator-tokens"
+        ],
+        "summary": "Revoke an evaluator token",
+        "description": "One-way: a revoked token cannot be revived. Revocation is audit-logged.",
+        "operationId": "revoke_token_api_v1_evaluator_tokens__token_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Token Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluatorTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-keys": {
+      "post": {
+        "tags": [
+          "api-keys"
+        ],
+        "summary": "Issue an API key (shown once)",
+        "operationId": "issue_key_api_v1_api_keys_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueKeyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyCreatedResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "description": "Creates a `cpk_` API key. The full key appears exactly once in this response and is never recoverable."
+      },
+      "get": {
+        "tags": [
+          "api-keys"
+        ],
+        "summary": "List the organization's API keys",
+        "description": "The organization's keys, newest first.",
+        "operationId": "list_keys_api_v1_api_keys_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ApiKeyResponse"
+                  },
+                  "title": "Response List Keys Api V1 Api Keys Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/api-keys/{key_id}": {
+      "delete": {
+        "tags": [
+          "api-keys"
+        ],
+        "summary": "Revoke an API key",
+        "description": "One-way and immediate: the next request bearing this key is a 401.\n\nNamed by the public `kid_…` id — the part of `cpk_<key_id>_<secret>` a\ncustomer can read off the key they hold — and only within the caller's\nown organization: another organization's key id is not found here.",
+        "operationId": "revoke_key_api_v1_api_keys__key_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "description": "The key's public id (`kid_…`), as every key response shows it.",
+              "title": "Key Id"
+            },
+            "description": "The key's public id (`kid_…`), as every key response shows it."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiKeyResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit-log": {
+      "get": {
+        "tags": [
+          "audit-log"
+        ],
+        "summary": "The organization's audit trail",
+        "description": "Newest first.",
+        "operationId": "list_audit_log_api_v1_audit_log_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to one action.",
+              "title": "Action"
+            },
+            "description": "Filter to one action."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditLogResponse"
+                  },
+                  "title": "Response List Audit Log Api V1 Audit Log Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/self-serve/workspace": {
+      "post": {
+        "tags": [
+          "self-serve"
+        ],
+        "summary": "Provision the caller's personal workspace",
+        "description": "201 when this call created the workspace; 200 when it completed (or\nconfirmed) an earlier attempt's — or a concurrent twin's — work;\n`resumed` says which. A WorkOS API failure answers `503\nprovisioning_unavailable`: the state is resumable, so retrying is the\nfix, not an error report.",
+        "operationId": "provision_organization_api_v1_self_serve_workspace_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelfServeProvisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfServeOrganizationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/waitlist": {
+      "get": {
+        "tags": [
+          "waitlist"
+        ],
+        "summary": "Waitlist demand summary (admin)",
+        "description": "Total signups and counts by source — the §8 demand metric. Rows and\nemails never leave the database: see the module docstring for why the\nadmin gate is not a license to read them.",
+        "operationId": "waitlist_demand_api_v1_waitlist_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistSummaryResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "waitlist"
+        ],
+        "summary": "Join the GA-interest waitlist",
+        "description": "201 for a first signup; 200 when the email is already on the list —\nthe row is a set member, not a log line, so the re-signup updates the\ntier interest (`source`) in place and, given a credential, links the\norganization.",
+        "operationId": "join_waitlist_api_v1_waitlist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitlistSignupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistSignupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApiKeyCreatedResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The key row's identifier."
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id",
+            "description": "The public key prefix (`kid_<16hex>`)."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "The key's role on the ladder `auditor` < `service` < `admin`."
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the key was issued."
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "Last authentication, refreshed off the request path and throttled to about once a minute."
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "Always `null` on a fresh mint."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The API key. Shown once; not recoverable."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key_id",
+          "role",
+          "created_by",
+          "created_at",
+          "last_used_at",
+          "revoked_at",
+          "key"
+        ],
+        "title": "ApiKeyCreatedResponse",
+        "description": "The one response that ever carries the key itself."
+      },
+      "ApiKeyResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The key row's identifier."
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id",
+            "description": "The public key prefix (`kid_<16hex>`) — what requests are looked up by and what audit rows name a key actor by."
+          },
+          "role": {
+            "type": "string",
+            "title": "Role",
+            "description": "The key's role on the ladder `auditor` < `service` < `admin`."
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the key was issued."
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "Last authentication, refreshed off the request path and throttled to about once a minute — a recent call may not advance it immediately."
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "When the key was revoked, if revoked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "key_id",
+          "role",
+          "created_by",
+          "created_at",
+          "last_used_at",
+          "revoked_at"
+        ],
+        "title": "ApiKeyResponse",
+        "description": "An API key's metadata. No hash, no secret."
+      },
+      "ApproveResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The policy set's identifier."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The organization-scoped version number."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "The lifecycle state after approval."
+          },
+          "compiled_policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compiled Policy Digest",
+            "description": "Digest of the compiled policy that was pinned."
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes",
+            "description": "Reviewer notes recorded with the approval."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When the version was approved."
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": true,
+            "description": "True — `:approve` also pins the compiled policy."
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "effective on the data plane at its next reload or restart",
+            "description": "When the pin takes effect on the data plane."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "compiled_policy_digest",
+          "review_notes",
+          "approved_by",
+          "approved_at"
+        ],
+        "title": "ApproveResponse",
+        "description": "`:approve` — the version is approved and its compiled policy is pinned."
+      },
+      "AuditLogResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "The audit row's identifier."
+          },
+          "actor": {
+            "type": "string",
+            "title": "Actor",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human. Never any secret material."
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "What was done."
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "What it was done to."
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "description": "Action-specific details."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the action happened."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "actor",
+          "action",
+          "target",
+          "details",
+          "at"
+        ],
+        "title": "AuditLogResponse",
+        "description": "One privileged action in the organization's audit trail."
+      },
+      "Body_ingest_call_log_api_v1_call_logs_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "The call log export."
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Source",
+            "description": "'jsonl' or 'exgress_receipts'."
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "Optional label for the log, shown in list views."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "source"
+        ],
+        "title": "Body_ingest_call_log_api_v1_call_logs_post"
+      },
+      "Body_submit_api_v1_policy_sets_post": {
+        "properties": {
+          "domain_model": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Domain Model",
+            "description": "The domain model file."
+          },
+          "policy": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Policy",
+            "description": "The policy set file."
+          },
+          "rulebook": {
+            "anyOf": [
+              {
+                "type": "string",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rulebook",
+            "description": "The rulebook (Markdown)."
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Label",
+            "description": "Human label for the version."
+          },
+          "call_log_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Call Log Id",
+            "description": "The call log the version was authored against."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain_model",
+          "policy",
+          "label",
+          "call_log_id"
+        ],
+        "title": "Body_submit_api_v1_policy_sets_post"
+      },
+      "CallLogResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The call log's identifier."
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "description": "Digest of the ingested source; content-addresses the log."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Provenance label of the ingested log."
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "Optional human label supplied at ingest."
+          },
+          "n_calls": {
+            "type": "integer",
+            "title": "N Calls",
+            "description": "Number of calls in the log."
+          },
+          "n_quarantined": {
+            "type": "integer",
+            "title": "N Quarantined",
+            "description": "Lines refused at ingest — each accounted for in the quarantine report."
+          },
+          "quarantine_report": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Quarantine Report",
+            "description": "Per-reason counts, the refused lines (up to a cap), and whether the list was truncated — every refused line is accounted for."
+          },
+          "tool_histogram": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Tool Histogram",
+            "description": "Tool name → call count."
+          },
+          "time_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Start",
+            "description": "Earliest call timestamp in the log (absent when the log carries none)."
+          },
+          "time_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time End",
+            "description": "Latest call timestamp in the log (absent when the log carries none)."
+          },
+          "argument_shapes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Argument Shapes",
+            "description": "tool → parameter path → {types, present, of} — the observed shapes the mapping-lint check uses to verify policy sources against observed calls."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the log was registered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "source",
+          "partner_label",
+          "n_calls",
+          "n_quarantined",
+          "quarantine_report",
+          "tool_histogram",
+          "time_start",
+          "time_end",
+          "argument_shapes",
+          "created_at"
+        ],
+        "title": "CallLogResponse",
+        "description": "A registered call log and its day-one data-quality profile (§8.1)."
+      },
+      "CallLogSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The call log's identifier."
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "description": "Digest of the ingested source; content-addresses the log."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Provenance label of the ingested log."
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "Optional human label supplied at ingest."
+          },
+          "n_calls": {
+            "type": "integer",
+            "title": "N Calls",
+            "description": "Number of calls in the log."
+          },
+          "n_quarantined": {
+            "type": "integer",
+            "title": "N Quarantined",
+            "description": "Lines refused at ingest — each accounted for in the quarantine report."
+          },
+          "time_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Start",
+            "description": "Earliest call timestamp in the log (absent when the log carries none)."
+          },
+          "time_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time End",
+            "description": "Latest call timestamp in the log (absent when the log carries none)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the log was registered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "source",
+          "partner_label",
+          "n_calls",
+          "n_quarantined",
+          "time_start",
+          "time_end",
+          "created_at"
+        ],
+        "title": "CallLogSummary",
+        "description": "A call log as one row of a list: its counts and dates. The profile —\nhistogram, argument shapes, quarantine report — is on `GET /{id}`; a list\nthat carried it would move megabytes to render a table."
+      },
+      "EmitEventRequest": {
+        "properties": {
+          "stage": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Stage",
+            "description": "The onboarding stage being recorded."
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta",
+            "description": "Free-form metadata for the stage."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stage"
+        ],
+        "title": "EmitEventRequest",
+        "description": "One onboarding stage to record."
+      },
+      "EvaluatorTokenCreatedResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The token's public id (`evt_<24hex>`)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the token was minted."
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "Always `null` on a fresh mint."
+          },
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "The evaluator token. Shown once; not recoverable."
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization",
+            "description": "The organization the token authenticates."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "revoked_at",
+          "token",
+          "organization"
+        ],
+        "title": "EvaluatorTokenCreatedResponse",
+        "description": "The one response that ever carries the evaluator token itself."
+      },
+      "EvaluatorTokenResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The token's public id (`evt_<24hex>`) — the row its hash is stored under."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the token was minted."
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At",
+            "description": "When the token was revoked, if revoked. Revocation propagates to the data plane within ~30 seconds."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "revoked_at"
+        ],
+        "title": "EvaluatorTokenResponse",
+        "description": "An evaluator token's metadata. No hash, no secret."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail",
+            "description": "The validation errors (422)."
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError",
+        "description": "A 422 validation failure."
+      },
+      "HealthDepsResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Overall readiness."
+          },
+          "object_store": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Object Store",
+            "description": "Object-store reachability."
+          },
+          "signing_key": {
+            "$ref": "#/components/schemas/SigningKeyStatus",
+            "description": "Whether a pack-signing key is configured — never any key material."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "object_store",
+          "signing_key"
+        ],
+        "title": "HealthDepsResponse",
+        "description": "Readiness (§8.8): dependency reachability. Never any tenant data, and\nnever key material — only whether a signing key is configured."
+      },
+      "IssueKeyRequest": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "service",
+              "admin",
+              "auditor"
+            ],
+            "title": "Role",
+            "description": "service: upload, submit, create jobs · admin: approve, retire, issue, emit · auditor: read-only"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "IssueKeyRequest"
+      },
+      "LifecycleRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "Optional review notes recorded with the action (§8.3)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "LifecycleRequest",
+        "description": "Optional review notes, as in §8.3."
+      },
+      "LifecycleResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The policy set's identifier."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The organization-scoped version number."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "The lifecycle state after the action."
+          },
+          "compiled_policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compiled Policy Digest",
+            "description": "Digest of the compiled policy, once compiled."
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes",
+            "description": "Reviewer notes recorded with the action."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When the version was approved, if approved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "compiled_policy_digest",
+          "review_notes",
+          "approved_by",
+          "approved_at"
+        ],
+        "title": "LifecycleResponse",
+        "description": "A policy-set version after a lifecycle action (`:approve`/`:reject`/`:retire`)."
+      },
+      "OnboardingEventResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The event's identifier."
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage",
+            "description": "The recorded onboarding stage."
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta",
+            "description": "Free-form metadata recorded with the stage."
+          },
+          "emitted_by": {
+            "type": "string",
+            "title": "Emitted By",
+            "description": "What emitted the event."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the event was recorded."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "stage",
+          "meta",
+          "emitted_by",
+          "at"
+        ],
+        "title": "OnboardingEventResponse",
+        "description": "A recorded onboarding stage."
+      },
+      "PinResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "The pin row's identifier."
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization",
+            "description": "The organization the pin belongs to (the wire name; the row column is `org_id`)."
+          },
+          "compiled_policy_digest": {
+            "type": "string",
+            "title": "Compiled Policy Digest",
+            "description": "The pinned compiled policy's digest — the content address the data plane serves."
+          },
+          "policy_set_version": {
+            "type": "integer",
+            "title": "Policy Set Version",
+            "description": "The policy-set version the compiled policy came from."
+          },
+          "pinned_by": {
+            "type": "string",
+            "title": "Pinned By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "pinned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pinned At",
+            "description": "When the pin row was appended."
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "effective on the data plane at its next reload or restart",
+            "description": "When the pin takes effect on the data plane."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization",
+          "compiled_policy_digest",
+          "policy_set_version",
+          "pinned_by",
+          "pinned_at"
+        ],
+        "title": "PinResponse",
+        "description": "`:pin` — a new row appended to the organization's pin history."
+      },
+      "PolicyPinResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "The pin row's identifier."
+          },
+          "organization": {
+            "type": "string",
+            "title": "Organization",
+            "description": "The organization the pin belongs to (the wire name; the row column is `org_id`)."
+          },
+          "compiled_policy_digest": {
+            "type": "string",
+            "title": "Compiled Policy Digest",
+            "description": "The pinned compiled policy's digest — the content address the data plane serves."
+          },
+          "policy_set_version": {
+            "type": "integer",
+            "title": "Policy Set Version",
+            "description": "The policy-set version the compiled policy came from."
+          },
+          "pinned_by": {
+            "type": "string",
+            "title": "Pinned By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "pinned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pinned At",
+            "description": "When the pin row was appended."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organization",
+          "compiled_policy_digest",
+          "policy_set_version",
+          "pinned_by",
+          "pinned_at"
+        ],
+        "title": "PolicyPinResponse",
+        "description": "One row of the append-only pin history (FR-C13). The newest is current."
+      },
+      "PolicySetParts": {
+        "properties": {
+          "domain_model_digest": {
+            "type": "string",
+            "title": "Domain Model Digest",
+            "description": "The domain model file's digest."
+          },
+          "policy_digest": {
+            "type": "string",
+            "title": "Policy Digest",
+            "description": "The policy file's digest."
+          },
+          "rulebook_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rulebook Digest",
+            "description": "The rulebook file's digest, if the version shipped one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain_model_digest",
+          "policy_digest",
+          "rulebook_digest"
+        ],
+        "title": "PolicySetParts",
+        "description": "The digests of the authoring files a version was submitted with (§8.2).\nEach is the id of its vaulted, content-addressed file."
+      },
+      "PolicySetResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The policy set's identifier."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The organization-scoped version number."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Lifecycle state (`draft`/`approved`/`rejected`/`retired`), advanced by the `:approve`/`:reject`/`:retire` actions."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Human label given at submission."
+          },
+          "call_log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Log Id",
+            "description": "The call log this version was authored against, if any."
+          },
+          "parts": {
+            "$ref": "#/components/schemas/PolicySetParts",
+            "description": "The three authoring-file digests."
+          },
+          "policy_checks_digest": {
+            "type": "string",
+            "title": "Policy Checks Digest",
+            "description": "Digest over the stored policy-check results."
+          },
+          "checks_passed": {
+            "type": "boolean",
+            "title": "Checks Passed",
+            "description": "Whether all three policy checks passed at submission."
+          },
+          "compiled_policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compiled Policy Digest",
+            "description": "Digest of the compiled policy — the pin anchor once compiled."
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes",
+            "description": "Reviewer notes, set at approval or rejection."
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the version was submitted."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When the version was approved, if approved."
+          },
+          "checks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Checks",
+            "description": "compile, mapping_lint, traceability — as stored at submission"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "label",
+          "call_log_id",
+          "parts",
+          "policy_checks_digest",
+          "checks_passed",
+          "compiled_policy_digest",
+          "review_notes",
+          "created_by",
+          "created_at",
+          "approved_by",
+          "approved_at",
+          "checks"
+        ],
+        "title": "PolicySetResponse",
+        "description": "A policy-set version with the stored results of its three policy checks."
+      },
+      "PolicySetSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The policy set's identifier."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The organization-scoped version number."
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Lifecycle state (`draft`/`approved`/`rejected`/`retired`), advanced by the `:approve`/`:reject`/`:retire` actions. Pinning is tracked separately in the pin history."
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "Human label given at submission."
+          },
+          "call_log_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Log Id",
+            "description": "The call log this version was authored against, if any."
+          },
+          "parts": {
+            "$ref": "#/components/schemas/PolicySetParts",
+            "description": "The three authoring-file digests — ids of vaulted, content-addressed files."
+          },
+          "policy_checks_digest": {
+            "type": "string",
+            "title": "Policy Checks Digest",
+            "description": "Digest over the stored policy-check results."
+          },
+          "checks_passed": {
+            "type": "boolean",
+            "title": "Checks Passed",
+            "description": "Whether all three policy checks passed at submission."
+          },
+          "compiled_policy_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compiled Policy Digest",
+            "description": "Digest of the compiled policy — the pin anchor once compiled."
+          },
+          "review_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Notes",
+            "description": "Reviewer notes, set at approval or rejection."
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the version was submitted."
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By",
+            "description": "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id>` WorkOS human."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At",
+            "description": "When the version was approved, if approved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "label",
+          "call_log_id",
+          "parts",
+          "policy_checks_digest",
+          "checks_passed",
+          "compiled_policy_digest",
+          "review_notes",
+          "created_by",
+          "created_at",
+          "approved_by",
+          "approved_at"
+        ],
+        "title": "PolicySetSummary",
+        "description": "A policy-set version without its check results (list views)."
+      },
+      "SelfServeOrganizationResponse": {
+        "properties": {
+          "organization": {
+            "type": "string",
+            "title": "Organization",
+            "description": "The workspace's organization id."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The workspace's name."
+          },
+          "workos_org_id": {
+            "type": "string",
+            "title": "Workos Org Id",
+            "description": "The linked WorkOS organization id."
+          },
+          "resumed": {
+            "type": "boolean",
+            "title": "Resumed",
+            "description": "True when this call completed an earlier attempt's work (200) rather than created it (201)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organization",
+          "name",
+          "workos_org_id",
+          "resumed"
+        ],
+        "title": "SelfServeOrganizationResponse",
+        "description": "The provisioned workspace. `resumed` says whether this call created\nit (201) or completed an earlier attempt's work (200). The API-level\nnouns stay `organization`/`workos_org_id` — consistent with the sibling\nresponses, machine-consumed by the webapp server; §4.2's branding rule\ngoverns what the PORTAL renders (never \"organization\"), and the route\nitself is `/self-serve/workspace`."
+      },
+      "SelfServeProvisionRequest": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name",
+            "description": "Workspace naming hint (≤128 characters; control characters are refused). Naming only — never authorization."
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email",
+            "description": "Owner email hint (≤254 characters; control characters are refused). Naming only — never authorization."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SelfServeProvisionRequest",
+        "description": "Naming hints for the new personal workspace — never authorization:\nthe caller is whoever the bearer token verifies, and nothing in this\nbody can steer tenancy. `extra=\"forbid\"`: a casing typo (`displayName`)\nmust be a loud 422, not a silently ignored field that degrades every\nworkspace to \"Personal workspace\" (review finding, 2026-12-16)."
+      },
+      "SigningKeyStatus": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "Whether a pack-signing key is configured. Never any key material."
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false,
+            "description": "Whether a signing key is required in this environment."
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured"
+        ],
+        "title": "SigningKeyStatus",
+        "description": "Whether a pack-signing key is configured. Never any key material."
+      },
+      "TtfeResponse": {
+        "properties": {
+          "days": {
+            "type": "number",
+            "title": "Days",
+            "description": "Time-to-first-evidence in days — measured from the onboarding-events ledger, never estimated."
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds",
+            "description": "The same measurement in seconds."
+          },
+          "from_stage": {
+            "type": "string",
+            "title": "From Stage",
+            "description": "The onboarding stage the clock started at."
+          },
+          "to_stage": {
+            "type": "string",
+            "title": "To Stage",
+            "description": "The stage that stopped the clock."
+          },
+          "docs_received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Docs Received At",
+            "description": "When the docs stage was recorded."
+          },
+          "pack_signed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pack Signed At",
+            "description": "When the signed pack stage was recorded."
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "seconds",
+          "from_stage",
+          "to_stage",
+          "docs_received_at",
+          "pack_signed_at"
+        ],
+        "title": "TtfeResponse",
+        "description": "Time-to-first-evidence, measured from the ledger (NFR-C1) — never estimated."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location",
+            "description": "Where the error happened — `body`/`query`/`path` plus the path to the offending field."
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable error message."
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type",
+            "description": "The validation rule that failed."
+          },
+          "input": {
+            "title": "Input",
+            "description": "The offending input value."
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context",
+            "description": "Extra context for the failure, when present."
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "description": "One validation error: where it happened (`loc`), the rule (`type`), and the offending `input`."
+      },
+      "WaitlistSignupRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "description": "The signup address — lowercased on accept; must be a valid email (≤254 characters)."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "default": "web",
+            "description": "Lowercase origin tag, optionally naming a pricing tier (`pricing_page:team`); ≤64 characters. Defaults to `web`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "WaitlistSignupRequest",
+        "description": "A GA-interest waitlist signup (credits PRD §6.6 W1/W2). `extra=\"forbid\"`\nis doing security work here, not just hygiene: `org_id` is deliberately\nNOT a field — tenancy comes only from a verified bearer, and an accepted\nbody field would let an anonymous visitor stamp someone else's\norganization onto their signup."
+      },
+      "WaitlistSignupResponse": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "The signup address, normalized."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "The origin tag."
+          },
+          "org_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Id",
+            "description": "The organization stamped from a verified bearer, if the signup was authenticated."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the signup was recorded."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "exists"
+            ],
+            "title": "Status",
+            "description": "`created` or `exists` — the endpoint is idempotent per email."
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "source",
+          "org_id",
+          "created_at",
+          "status"
+        ],
+        "title": "WaitlistSignupResponse"
+      },
+      "WaitlistSummaryResponse": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Total signups."
+          },
+          "by_source": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Source",
+            "description": "Signups per origin tag. Aggregates only — never rows, never emails."
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "by_source"
+        ],
+        "title": "WaitlistSummaryResponse",
+        "description": "The demand metric (§8): how many people, from where, interested in\nwhich tier. Aggregates only — deliberately no rows, no emails: the\nadmin role belongs to every tenant's admin, and a row-level read here\nwould disclose other organizations' (and anonymous visitors') emails\nacross tenants (NFR-C3). The GA announcement list is an operator read\nfrom the database, not an API surface."
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "https://principia-api-production.up.railway.app"
+    }
+  ]
+}
