@@ -458,7 +458,7 @@ FIELDS_CP = {
 
 FIELDS_EV = {
     "Identity": {
-        "vendor": "The calling gateway's vendor (e.g. `principia`).",
+        "vendor": "The calling gateway's vendor (the shipped CLI uses `principia-cli`).",
         "organization": "Rides along for the receipt; the authenticated organization comes from the token, never from here.",
         "agent": "The agent host (e.g. `claude-code`, `openclaw`).",
         "session": "Session identifier for receipt attribution.",

@@ -151,16 +151,18 @@ Management-token protected; for operating a deployment, not for agents.
     ```
   </Accordion>
   <Accordion title="GET /health · GET /health/deps">
-    `/health` — liveness. `/health/deps` — readiness: policies loaded per
-    organization (must equal organizations configured) and the event
-    outbox's size, drop counter, and last-drain time.
+    `/health` — liveness. `/health/deps` — readiness: database reachability
+    (the evaluator's only required dependency — policies and tokens load
+    from it), whether the reconcile management token is configured (the
+    reconcile endpoints 401 without it), and the KPI outbox's buffered and
+    dropped counts — telemetry health, not evidence.
 
     ```json
     {
       "status": "ok",
-      "policies_loaded": 1,
-      "organizations_configured": 1,
-      "outbox": { "size": 12, "dropped_total": 0, "last_drain": "2026-12-15T09:20:36Z" }
+      "database": { "status": "ok" },
+      "management_token": { "configured": true, "required": true },
+      "outbox": { "size": 12, "dropped": 0 }
     }
     ```
   </Accordion>

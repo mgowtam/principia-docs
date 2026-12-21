@@ -453,7 +453,7 @@
           "vendor": {
             "type": "string",
             "title": "Vendor",
-            "description": "The calling gateway's vendor (e.g. `principia`)."
+            "description": "The calling gateway's vendor (the shipped CLI uses `principia-cli`)."
           },
           "organization": {
             "type": "string",

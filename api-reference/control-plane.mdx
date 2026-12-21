@@ -87,10 +87,10 @@ curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets/
   -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
   -d '{"notes": "reviewed with the risk owner"}'
 
-# 4. Rollback later is another pin row — history is never rewritten.
+# 4. Rollback later is another pin row — history is never rewritten. :pin
+#    takes no body; it re-pins the approved version's compiled policy as-is.
 curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets/1:pin \
-  -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' \
-  -d '{"digest": "sha256:…"}'
+  -H "Authorization: Bearer $ADMIN"
 ```
 
 <Check>
