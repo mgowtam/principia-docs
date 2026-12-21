@@ -85,7 +85,9 @@ without blocking anything.
     ```
 
     The response carries `"token": "evt_…"` (shown once — save it now) and
-    your `"organization": "org-…"` id.
+    your `"organization": "org-…"` id. The token is 93 characters
+    (`evt_<24hex>_<64hex>`) — copy it whole: the 28-character id-only head
+    looks deceptively complete but 401s at the evaluator.
 
     <Warning>
       Keep both credentials out of any file that could be committed.

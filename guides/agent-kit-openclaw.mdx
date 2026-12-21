@@ -64,7 +64,9 @@ Gateway-level config and `env` edits apply only at process start;
       -H "Authorization: Bearer cpk_…"
     ```
 
-    Save `evt_…` (shown once) and note `organization: org-…`.
+    Save `evt_…` (shown once) and note `organization: org-…`. The token is
+    93 characters (`evt_<24hex>_<64hex>`) — copy it whole: the 28-character
+    id-only head looks deceptively complete but 401s at the evaluator.
   </Step>
   <Step title="Give the Gateway the token, then restart it">
     The plugin never holds a credential: every check runs as a subprocess
