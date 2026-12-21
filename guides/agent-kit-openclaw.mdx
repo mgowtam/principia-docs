@@ -16,7 +16,8 @@ begins on the next call after a pin exists (step 6).
 
 Prerequisites: a running OpenClaw Gateway (`~/.openclaw/` exists), the
 `openclaw` CLI, and the [portal](https://app.principiaos.com) for signup.
-You'll restart the Gateway once (step 2) — do it between agent runs. How:
+You'll restart the Gateway once (step 2 — or at the end, if you hand setup
+to your agent) — do it between agent runs. How:
 [Restarting the Gateway](#restarting-the-gateway).
 
 ## Restarting the Gateway
@@ -138,6 +139,86 @@ Gateway-level config and `env` edits apply only at process start;
     check `plugins list` before continuing.
   </Step>
 </Steps>
+
+## Or: hand the setup to your agent
+
+Steps 2–4 above are shell work — exactly what your agent does all day. Two
+preparatory moves are yours alone: finish step 1, and put the evaluator
+token where the agent can read it but chat history cannot:
+
+```bash
+mkdir -p ~/.config/principia && chmod 700 ~/.config/principia
+# paste the 93-character token into this file (one line), save, then:
+chmod 600 ~/.config/principia/evt-token
+```
+
+Then paste this to your agent:
+
+```text
+Install and configure Principia on this OpenClaw gateway — observe mode:
+record every tool call, block nothing yet.
+
+Work through the steps in order. Report the result of each before starting
+the next. If any step fails, stop and show me the exact error — do not
+improvise a workaround.
+
+1. Install the CLI:
+   brew install mgowtam/tap/principia
+
+2. Tokenless sanity check. Must exit 0 with a "shadow mode" allow:
+   echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' | principia check --agent openclaw
+
+3. My evaluator token is in ~/.config/principia/evt-token (one line, 93
+   characters, or 94 with a trailing newline). NEVER print it, quote it
+   back, or put it in any command output or log — and if any output ever
+   contains a evt_… string anyway, replace it with evt_[REDACTED] before
+   reporting; this overrides "show me the exact error". First confirm the
+   file is non-empty:
+   [ -s ~/.config/principia/evt-token ] || { echo "token file missing/empty"; exit 1; }
+   Then set it as gateway env:
+   ~/.openclaw/bin/openclaw config set env.vars.PRINCIPIA_EVALUATOR_TOKEN "$(cat ~/.config/principia/evt-token)"
+
+4. Clone the plugin to a durable path and install it WITHOUT enabling:
+   git clone https://github.com/mgowtam/principia-agent-kit ~/.local/share/principia-agent-kit
+   ~/.openclaw/bin/openclaw plugins install --link ~/.local/share/principia-agent-kit/openclaw-plugin --force --accept-capabilities
+   The expected result is installed-but-not-enabled.
+
+5. Resolve three ABSOLUTE paths — fully expanded, with no ~ or $HOME
+   anywhere inside the JSON: the plugin passes values to the OS verbatim,
+   and a tilde path silently breaks resolution and blocks every call.
+   Sources: the principia binary (command -v principia), the gateway
+   workspace (from ~/.openclaw/bin/openclaw agents list — it prints a
+   literal ~, expand it yourself), and my home directory. Pre-flight —
+   both must succeed before you configure anything:
+   test -x "<resolved binary>" && test -d "<resolved workspace>"
+   Create the observe dir:
+   mkdir -p ~/.local/share/principia
+   Then configure — missing keys are rejected at write time and fail closed
+   at load time, so set the whole object in ONE call (config set replaces
+   the target path):
+   ~/.openclaw/bin/openclaw config set plugins.entries.principia-gate.config '{"binaryPath":"<resolved binary>","workspaceDir":"<resolved workspace>","observeMode":true,"observeLogPath":"<home>/.local/share/principia/observe.jsonl"}' --strict-json
+
+6. Enable, reload, and prove the hook is live:
+   ~/.openclaw/bin/openclaw plugins enable principia-gate
+   ~/.openclaw/bin/openclaw plugins reload principia-gate
+   ~/.openclaw/bin/openclaw plugins inspect principia-gate --runtime --json | grep -o before_tool_call
+   ~/.openclaw/bin/openclaw config get plugins.entries.principia-gate   # must show "observeMode": true
+
+7. Token sanity check — this one calls the real evaluator. Must exit 0 AND
+   the reason must be the "no policy pack is pinned yet" (not_configured)
+   allow. Exit 0 alone is not proof: a missing token also exits 0, with a
+   shadow allow.
+   echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' | PRINCIPIA_EVALUATOR_TOKEN="$(cat ~/.config/principia/evt-token)" principia check --agent openclaw
+
+8. Finish by reporting: the principia version, the plugin generation from
+   the reload output, and the last line of
+   ~/.local/share/principia/receipts.jsonl. Then remind me: env.vars enter
+   the gateway only at process start, so I must quit and reopen OpenClaw
+   before real tool calls are receipted under the new token.
+```
+
+A normal chat turn (section 2 below) is the verification that matters after
+the restart.
 
 ## 2. First session — observe mode
 
