@@ -50,16 +50,12 @@
         "pages": ["guides/exgress"]
       },
       {
-        "group": "Enforce spend limits",
-        "pages": ["guides/spend-guardrail"]
-      },
-      {
-        "group": "Keep agents in bounds",
-        "pages": ["guides/path-guard"]
-      },
-      {
-        "group": "Audit what the agent did",
-        "pages": ["guides/overnight-audit"]
+        "group": "Use cases",
+        "pages": [
+          "guides/spend-guardrail",
+          "guides/path-guard",
+          "guides/overnight-audit"
+        ]
       },
       {
         "group": "API Reference",
