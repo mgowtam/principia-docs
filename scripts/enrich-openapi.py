@@ -48,7 +48,7 @@ META = {
             "`/self-serve/workspace`, which authenticates the WorkOS user token, and the "
             "waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
         ),
-        "servers": [{"url": "https://principia-api-production.up.railway.app"}],
+        "servers": [{"url": "https://api.principiaos.com"}],
     },
     "ev": {
         "title": "Principia Evaluator API",

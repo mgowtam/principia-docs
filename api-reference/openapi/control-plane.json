@@ -2896,7 +2896,7 @@
   },
   "servers": [
     {
-      "url": "https://principia-api-production.up.railway.app"
+      "url": "https://api.principiaos.com"
     }
   ]
 }

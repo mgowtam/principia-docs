@@ -61,7 +61,7 @@ Gateway-level config and `env` edits apply only at process start;
     token:
 
     ```bash
-    curl -X POST https://principia-api-production.up.railway.app/api/v1/evaluator-tokens \
+    curl -X POST https://api.principiaos.com/api/v1/evaluator-tokens \
       -H "Authorization: Bearer cpk_…"
     ```
 
@@ -214,7 +214,13 @@ improvise a workaround.
    the reload output, and the last line of
    ~/.local/share/principia/receipts.jsonl. Then remind me: env.vars enter
    the gateway only at process start, so I must quit and reopen OpenClaw
-   before real tool calls are receipted under the new token.
+   before real tool calls are receipted under the new token. If I later ask
+   you to author or edit a policy pack, read
+   ~/.local/share/principia-agent-kit/packs/AUTHORING.md first — the
+   authoring contract, the mandatory tool-discovery checks (including the
+   adapter's argument-extraction boundary), and the four-outcome diagnostic:
+   one probe call plus its receipt line pinpoints which of the four things
+   is wrong.
 ```
 
 A normal chat turn (section 2 below) is the verification that matters after

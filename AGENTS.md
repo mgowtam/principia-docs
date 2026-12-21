@@ -17,7 +17,7 @@
 
 - **Principia** — the product. Never "the Principia platform service".
 - **Control plane** — the authoring/admin API (`cpk_` keys, policy sets,
-  approval, pins, audit). Base: `principia-api-production.up.railway.app`
+  approval, pins, audit). Base: `api.principiaos.com`
 - **Enforcement plane / evaluator** — `POST /v1/evaluate`, `evt_` tokens.
   Base: `eval.principiaos.com`
 - **exgress** — the open-source egress gateway (github.com/exgress/exgress)
