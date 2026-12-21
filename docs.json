@@ -23,45 +23,56 @@
     "dark": "/logo/dark.svg"
   },
   "navigation": {
-    "pages": [
+    "tabs": [
       {
-        "group": "Get Started",
-        "pages": ["index", "quickstart"]
-      },
-      {
-        "group": "Core Concepts",
+        "tab": "Guides",
         "pages": [
-          "core-concepts/semantic-firewall",
-          "core-concepts/lifecycle",
-          "core-concepts/policy-chain",
-          "core-concepts/enforcement",
-          "core-concepts/receipts"
+          {
+            "group": "Get Started",
+            "pages": ["index", "quickstart"]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "core-concepts/semantic-firewall",
+              "core-concepts/lifecycle",
+              "core-concepts/policy-chain",
+              "core-concepts/enforcement",
+              "core-concepts/receipts"
+            ]
+          },
+          {
+            "group": "Govern local agents",
+            "pages": [
+              "guides/agent-kit-claude-code",
+              "guides/agent-kit-openclaw"
+            ]
+          },
+          {
+            "group": "Defend cloud sandboxes",
+            "pages": ["guides/exgress"]
+          },
+          {
+            "group": "Use cases",
+            "pages": [
+              "guides/spend-guardrail",
+              "guides/path-guard",
+              "guides/overnight-audit"
+            ]
+          }
         ]
       },
       {
-        "group": "Govern local agents",
+        "tab": "API reference",
         "pages": [
-          "guides/agent-kit-claude-code",
-          "guides/agent-kit-openclaw"
-        ]
-      },
-      {
-        "group": "Defend cloud sandboxes",
-        "pages": ["guides/exgress"]
-      },
-      {
-        "group": "Use cases",
-        "pages": [
-          "guides/spend-guardrail",
-          "guides/path-guard",
-          "guides/overnight-audit"
-        ]
-      },
-      {
-        "group": "API Reference",
-        "pages": [
-          "api-reference/control-plane",
-          "api-reference/evaluate"
+          {
+            "group": "Control Plane",
+            "pages": ["api-reference/control-plane"]
+          },
+          {
+            "group": "Enforcement",
+            "pages": ["api-reference/evaluate"]
+          }
         ]
       }
     ],
