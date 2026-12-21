@@ -347,7 +347,6 @@ FIELDS_CP = {
     },
     "Body_submit_api_v1_policy_sets_post": {
         "label": "Human label for the version.",
-        "call_log_id": "The call log the version was authored against.",
     },
     "EmitEventRequest": {
         "stage": "The onboarding stage being recorded.",

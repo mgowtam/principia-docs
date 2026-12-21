@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Principia Control Plane API",
-    "description": "Policy sets, pins, evaluator tokens, API keys, call logs, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped).",
-    "version": "0.2.0"
+    "version": "0.2.0",
+    "description": "Policy sets, pins, evaluator tokens, API keys, call logs, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
   },
   "paths": {
     "/health": {
@@ -1675,19 +1675,24 @@
             "description": "Human label for the version."
           },
           "call_log_id": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Call Log Id",
-            "description": "The call log the version was authored against."
+            "description": "The call log the version was authored against — it anchors the mapping-lint check, which verifies each mapping against the argument shapes actually observed (a mapping that can never resolve would deny every matched call at runtime). Omit when there is none yet: mapping-lint is then reported as skipped, and approval is held to compile + traceability only."
           }
         },
         "type": "object",
         "required": [
           "domain_model",
           "policy",
-          "label",
-          "call_log_id"
+          "label"
         ],
         "title": "Body_submit_api_v1_policy_sets_post"
       },

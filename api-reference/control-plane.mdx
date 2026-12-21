@@ -76,6 +76,12 @@ curl -X POST https://principia-api-production.up.railway.app/api/v1/call-logs \
   -F source=jsonl -F file=@calls.jsonl
 
 # 2. Submit a policy set for review; read the three check results in the response.
+#    call_log_id anchors the mapping-lint check — it proves each mapping can
+#    resolve on the argument shapes your calls actually contain (a mapping
+#    that can never resolve would deny every matched call at runtime).
+#    Optional: omit it when there is no traffic yet (personal packs) and
+#    mapping-lint is reported as skipped; approval then rests on compile +
+#    traceability. Attach a log once you have real calls to lint against.
 curl -X POST https://principia-api-production.up.railway.app/api/v1/policy-sets \
   -H "Authorization: Bearer $ADMIN" \
   -F label=margin-policy-v1 -F call_log_id=clg_… \
