@@ -39,7 +39,7 @@
         ]
       },
       {
-        "group": "Govern local coding agents",
+        "group": "Govern local agents",
         "pages": [
           "guides/agent-kit-claude-code",
           "guides/agent-kit-openclaw"
