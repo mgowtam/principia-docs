@@ -83,7 +83,7 @@ Gateway-level config and `env` edits apply only at process start;
   </Step>
   <Step title="Install the CLI and sanity-check">
     ```bash
-    brew install mgowtam/tap/principia
+    brew install principiaos/tap/principia
     echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' \
       | PRINCIPIA_EVALUATOR_TOKEN=evt_… principia check --agent openclaw
     ```
@@ -163,7 +163,7 @@ the next. If any step fails, stop and show me the exact error — do not
 improvise a workaround.
 
 1. Install the CLI:
-   brew install mgowtam/tap/principia
+   brew install principiaos/tap/principia
 
 2. Tokenless sanity check. Must exit 0 with a "shadow mode" allow:
    echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' | principia check --agent openclaw
@@ -179,7 +179,7 @@ improvise a workaround.
    ~/.openclaw/bin/openclaw config set env.vars.PRINCIPIA_EVALUATOR_TOKEN "$(cat ~/.config/principia/evt-token)"
 
 4. Clone the plugin to a durable path and install it WITHOUT enabling:
-   git clone https://github.com/mgowtam/principia-agent-kit ~/.local/share/principia-agent-kit
+   git clone https://github.com/PrincipiaOS/principia-agent-kit ~/.local/share/principia-agent-kit
    ~/.openclaw/bin/openclaw plugins install --link ~/.local/share/principia-agent-kit/openclaw-plugin --force --accept-capabilities
    The expected result is installed-but-not-enabled.
 

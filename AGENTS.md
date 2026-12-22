@@ -42,8 +42,10 @@
   ledgers, no customer names
 - Claims must be durable: no test counts, no dates-only-true statements.
   "Implemented" means the shipped behavior, not repo history
-- The agent-kit source repo is private during development — say "request
-  access" for source builds; Homebrew install is the public path
+- The agent-kit repo and Homebrew tap are public — `brew install
+  principiaos/tap/principia` is the primary install path; source builds
+  clone `github.com/PrincipiaOS/principia-agent-kit`. Never say the repo
+  is private or ask readers to "request access"
 
 ## Style preferences
 
