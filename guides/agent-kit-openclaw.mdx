@@ -1,14 +1,15 @@
 ---
 title: "OpenClaw"
-description: "Govern an OpenClaw gateway with the same account, credentials, and ledger as Claude Code — observe mode first, then enforce."
+description: "Govern an OpenClaw gateway with Principia — every tool call receipted, observed, fail-closed; observe mode first, then enforce."
 icon: "bot"
 ---
 
 OpenClaw runs agents behind a gateway, so Principia wires into it as a
 **plugin** that gates every tool call — no matcher, all run origins (user,
-cron, heartbeat). Same account, same credentials, same receipt ledger as the
-[Claude Code guide](/guides/agent-kit-claude-code): receipts from both hosts
-land in one local ledger, distinguishable by `identity.agent`.
+cron, heartbeat). Receipts land in one local ledger
+(`~/.local/share/principia/receipts.jsonl`), tagged with `identity.agent`,
+so the gateway's calls stay distinguishable from any other host sharing
+the machine.
 
 Budget: ~20 minutes to a useful posture — every call receipted, observed,
 fail-closed, with nothing blocked. Enforcement begins on the next call
@@ -124,7 +125,7 @@ the restart.
 
 <Steps>
   <Step title="Sign up and mint tokens">
-    Already using Principia with Claude Code? Skip to the env var — same
+    Already have a Principia organization? Skip to the env var — same
     org, same ledger. Otherwise: [sign up](https://app.principiaos.com),
     create a portal token with the **`admin`** role, then mint the evaluator
     token:
@@ -160,7 +161,7 @@ the restart.
     **Good:** the not-configured guidance allow. **Bogus token:** a 401
     block.
 
-    `--agent openclaw` matters: without it the payload takes the Claude Code
+    `--agent openclaw` matters: without it the payload takes the default
     extraction table, where `exec` is denied locally as unclassifiable
     before the token is ever consulted.
   </Step>
@@ -260,10 +261,17 @@ Flip `observeMode` to `false` and `plugins reload principia-gate`. With
 nothing pinned, calls still proceed — labeled `not_configured` in receipts,
 with the calm guidance reason. Pin a starter policy set through the
 [Control Plane API](/api-reference/control-plane) (submit → `:approve` →
-`:pin`) and enforcement goes live on the **next** call, no restart. The
-[Claude Code guide](/guides/agent-kit-claude-code)'s session table —
-allowed edits, the denied out-of-root edit, the unclassified Bash boundary,
-the kill test — applies verbatim.
+`:pin`) and enforcement goes live on the **next** call, no restart.
+
+Verify with one probe call against a guarded tool, then read its newest
+line in `~/.local/share/principia/receipts.jsonl`: the receipt tells you
+which outcome fired — `allow/pass` (the rule binds and allowed),
+`deny/bound-breach` (the rule binds and denied),
+`allow/not-applicable` (wrong tool name — the silently-ungated case), or
+`deny/unresolved-input` (wrong argument path or a genuinely absent
+argument). The probe diagnostic in the plugin repo's
+`packs/AUTHORING.md` — cloned with the plugin — is the full contract for
+reading these lines.
 
 ## Uninstall
 
