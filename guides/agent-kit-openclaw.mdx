@@ -10,141 +10,23 @@ cron, heartbeat). Same account, same credentials, same receipt ledger as the
 [Claude Code guide](/guides/agent-kit-claude-code): receipts from both hosts
 land in one local ledger, distinguishable by `identity.agent`.
 
-Budget: ~20 minutes through step 5, which ends in a useful posture — every
-call receipted, observed, fail-closed, with nothing blocked. Enforcement
-begins on the next call after a pin exists (step 6).
+Budget: ~20 minutes to a useful posture — every call receipted, observed,
+fail-closed, with nothing blocked. Enforcement begins on the next call
+after a policy set is pinned (section 3).
 
 Prerequisites: a running OpenClaw Gateway (`~/.openclaw/` exists), the
 `openclaw` CLI, and the [portal](https://app.principiaos.com) for signup.
-You'll restart the Gateway once (step 2 — or at the end, if you hand setup
-to your agent) — do it between agent runs. How:
+You'll restart the Gateway once (manual walkthrough step 2 — or at the end,
+if you hand setup to your agent) — do it between agent runs. How:
 [Restarting the Gateway](#restarting-the-gateway).
 
-## Restarting the Gateway
+## Quick start — hand the setup to your agent
 
-Which restart applies depends on how the Gateway runs on your machine.
-`~/.openclaw/bin/openclaw gateway status` tells you whether a service is
-installed — `Service unit not found` means the app or a foreground run
-owns the Gateway (if you didn't start it in a terminal, it's the app).
-
-- **OpenClaw desktop app** (macOS default): the Gateway is a child process
-  of the app — quit OpenClaw from the menu bar and reopen it. There is no
-  service for the CLI to bounce in this setup.
-- **Service install** (Linux, or `openclaw gateway install` on macOS):
-
-  ```bash
-  ~/.openclaw/bin/openclaw gateway restart   # = openclaw daemon restart
-  ```
-
-  `gateway stop` / `gateway start` also work; `daemon status` shows the
-  service install state.
-- **Foreground** (dev): stop with Ctrl-C, then `openclaw gateway run`
-  again — `--force` reclaims the port if a stale process is holding it.
-
-Verify after any restart:
-
-```bash
-~/.openclaw/bin/openclaw gateway health
-```
-
-If something is off, `openclaw doctor` runs health checks with quick fixes.
-Gateway-level config and `env` edits apply only at process start;
-`plugins reload <name>` re-reads the plugin's config and code.
-
-## 1. Account and credentials
-
-<Steps>
-  <Step title="Sign up and mint tokens">
-    Already using Principia with Claude Code? Skip to the env var — same
-    org, same ledger. Otherwise: [sign up](https://app.principiaos.com),
-    create a portal token with the **`admin`** role, then mint the evaluator
-    token:
-
-    ```bash
-    curl -X POST https://api.principiaos.com/api/v1/evaluator-tokens \
-      -H "Authorization: Bearer cpk_…"
-    ```
-
-    Save `evt_…` (shown once) and note `organization: org-…`. The token is
-    93 characters (`evt_<24hex>_<64hex>`) — copy it whole: the 28-character
-    id-only head looks deceptively complete but 401s at the evaluator.
-  </Step>
-  <Step title="Give the Gateway the token, then restart it">
-    The plugin never holds a credential: every check runs as a subprocess
-    that inherits the **Gateway's** environment.
-
-    ```json5
-    // ~/.openclaw/openclaw.json — top level
-    "env": { "vars": { "PRINCIPIA_EVALUATOR_TOKEN": "evt_…" } }
-    ```
-
-    Restart the Gateway — env applies at process start, not on reload
-    ([Restarting the Gateway](#restarting-the-gateway)).
-  </Step>
-  <Step title="Install the CLI and sanity-check">
-    ```bash
-    brew install principiaos/tap/principia
-    echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' \
-      | PRINCIPIA_EVALUATOR_TOKEN=evt_… principia check --agent openclaw
-    ```
-
-    **Good:** the not-configured guidance allow. **Bogus token:** a 401
-    block.
-
-    `--agent openclaw` matters: without it the payload takes the Claude Code
-    extraction table, where `exec` is denied locally as unclassifiable
-    before the token is ever consulted.
-  </Step>
-  <Step title="Install and configure the plugin — observe mode first">
-    Install (loads nothing yet):
-
-    ```bash
-    ~/.openclaw/bin/openclaw plugins install \
-      --link /absolute/path/to/principia-agent-kit/openclaw-plugin \
-      --force --accept-capabilities
-    ```
-
-    Then configure under `plugins.entries` in `~/.openclaw/openclaw.json`,
-    **starting in observe mode**:
-
-    ```json5
-    "principia-gate": {
-      "enabled": true,
-      "config": {
-        "binaryPath": "/Users/you/.local/bin/principia",        // absolute — no ~ expansion
-        "workspaceDir": "/Users/you/.openclaw/workspace",       // absolute — the Gateway workspace
-        "observeMode": true,                                    // record everything, block nothing (yet)
-        "observeLogPath": "/Users/you/.local/share/principia/observe.jsonl"  // optional
-      }
-    }
-    ```
-
-    <Warning>
-      Write paths fully expanded — the plugin passes values verbatim to the
-      OS, so a `~` path silently breaks resolution. If `binaryPath` or
-      `workspaceDir` is missing, the plugin **blocks every call** with a
-      misconfiguration error rather than guessing — which is why enabling
-      comes after configuring.
-    </Warning>
-
-    Enable, load, and verify the hook is live:
-
-    ```bash
-    ~/.openclaw/bin/openclaw plugins enable principia-gate
-    ~/.openclaw/bin/openclaw plugins reload principia-gate
-    ~/.openclaw/bin/openclaw plugins inspect principia-gate --runtime --json | grep -o before_tool_call
-    ```
-
-    That last command must find `before_tool_call`. If it doesn't, stop and
-    check `plugins list` before continuing.
-  </Step>
-</Steps>
-
-## Or: hand the setup to your agent
-
-Steps 2–4 above are shell work — exactly what your agent does all day. Two
-preparatory moves are yours alone: finish step 1, and put the evaluator
-token where the agent can read it but chat history cannot:
+The [manual walkthrough](#1-account-and-credentials) below is shell work —
+exactly what your agent does all day. Two preparatory moves are yours
+alone: sign up and mint the evaluator token (walkthrough step 1 has the
+exact commands), and put the token where the agent can read it but chat
+history cannot:
 
 ```bash
 mkdir -p ~/.config/principia && chmod 700 ~/.config/principia
@@ -237,6 +119,126 @@ improvise a workaround.
 
 A normal chat turn (section 2 below) is the verification that matters after
 the restart.
+
+## 1. Account and credentials
+
+<Steps>
+  <Step title="Sign up and mint tokens">
+    Already using Principia with Claude Code? Skip to the env var — same
+    org, same ledger. Otherwise: [sign up](https://app.principiaos.com),
+    create a portal token with the **`admin`** role, then mint the evaluator
+    token:
+
+    ```bash
+    curl -X POST https://api.principiaos.com/api/v1/evaluator-tokens \
+      -H "Authorization: Bearer cpk_…"
+    ```
+
+    Save `evt_…` (shown once) and note `organization: org-…`. The token is
+    93 characters (`evt_<24hex>_<64hex>`) — copy it whole: the 28-character
+    id-only head looks deceptively complete but 401s at the evaluator.
+  </Step>
+  <Step title="Give the Gateway the token, then restart it">
+    The plugin never holds a credential: every check runs as a subprocess
+    that inherits the **Gateway's** environment.
+
+    ```json5
+    // ~/.openclaw/openclaw.json — top level
+    "env": { "vars": { "PRINCIPIA_EVALUATOR_TOKEN": "evt_…" } }
+    ```
+
+    Restart the Gateway — env applies at process start, not on reload
+    ([Restarting the Gateway](#restarting-the-gateway)).
+  </Step>
+  <Step title="Install the CLI and sanity-check">
+    ```bash
+    brew install principiaos/tap/principia
+    echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' \
+      | PRINCIPIA_EVALUATOR_TOKEN=evt_… principia check --agent openclaw
+    ```
+
+    **Good:** the not-configured guidance allow. **Bogus token:** a 401
+    block.
+
+    `--agent openclaw` matters: without it the payload takes the Claude Code
+    extraction table, where `exec` is denied locally as unclassifiable
+    before the token is ever consulted.
+  </Step>
+  <Step title="Install and configure the plugin — observe mode first">
+    Install (loads nothing yet):
+
+    ```bash
+    ~/.openclaw/bin/openclaw plugins install \
+      --link /absolute/path/to/principia-agent-kit/openclaw-plugin \
+      --force --accept-capabilities
+    ```
+
+    Then configure under `plugins.entries` in `~/.openclaw/openclaw.json`,
+    **starting in observe mode**:
+
+    ```json5
+    "principia-gate": {
+      "enabled": true,
+      "config": {
+        "binaryPath": "/Users/you/.local/bin/principia",        // absolute — no ~ expansion
+        "workspaceDir": "/Users/you/.openclaw/workspace",       // absolute — the Gateway workspace
+        "observeMode": true,                                    // record everything, block nothing (yet)
+        "observeLogPath": "/Users/you/.local/share/principia/observe.jsonl"  // optional
+      }
+    }
+    ```
+
+    <Warning>
+      Write paths fully expanded — the plugin passes values verbatim to the
+      OS, so a `~` path silently breaks resolution. If `binaryPath` or
+      `workspaceDir` is missing, the plugin **blocks every call** with a
+      misconfiguration error rather than guessing — which is why enabling
+      comes after configuring.
+    </Warning>
+
+    Enable, load, and verify the hook is live:
+
+    ```bash
+    ~/.openclaw/bin/openclaw plugins enable principia-gate
+    ~/.openclaw/bin/openclaw plugins reload principia-gate
+    ~/.openclaw/bin/openclaw plugins inspect principia-gate --runtime --json | grep -o before_tool_call
+    ```
+
+    That last command must find `before_tool_call`. If it doesn't, stop and
+    check `plugins list` before continuing.
+  </Step>
+</Steps>
+
+## Restarting the Gateway
+
+Which restart applies depends on how the Gateway runs on your machine.
+`~/.openclaw/bin/openclaw gateway status` tells you whether a service is
+installed — `Service unit not found` means the app or a foreground run
+owns the Gateway (if you didn't start it in a terminal, it's the app).
+
+- **OpenClaw desktop app** (macOS default): the Gateway is a child process
+  of the app — quit OpenClaw from the menu bar and reopen it. There is no
+  service for the CLI to bounce in this setup.
+- **Service install** (Linux, or `openclaw gateway install` on macOS):
+
+  ```bash
+  ~/.openclaw/bin/openclaw gateway restart   # = openclaw daemon restart
+  ```
+
+  `gateway stop` / `gateway start` also work; `daemon status` shows the
+  service install state.
+- **Foreground** (dev): stop with Ctrl-C, then `openclaw gateway run`
+  again — `--force` reclaims the port if a stale process is holding it.
+
+Verify after any restart:
+
+```bash
+~/.openclaw/bin/openclaw gateway health
+```
+
+If something is off, `openclaw doctor` runs health checks with quick fixes.
+Gateway-level config and `env` edits apply only at process start;
+`plugins reload <name>` re-reads the plugin's config and code.
 
 ## 2. First session — observe mode
 
