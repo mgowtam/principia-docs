@@ -178,6 +178,13 @@ improvise a workaround.
    Then set it as gateway env:
    ~/.openclaw/bin/openclaw config set env.vars.PRINCIPIA_EVALUATOR_TOKEN "$(cat ~/.config/principia/evt-token)"
 
+   If you will author policy sets for me later, the same rules apply to my
+   service key: it lives in ~/.config/principia/service-key (minted in the
+   portal with the service role — NEVER print it, quote it back, or log it).
+   If that file is missing, stop and tell me to mint one; do not look for
+   credentials anywhere else. Submitting a policy set uses that key;
+   approving it is my action in the portal, never yours.
+
 4. Clone the plugin to a durable path and install it WITHOUT enabling:
    git clone https://github.com/PrincipiaOS/principia-agent-kit ~/.local/share/principia-agent-kit
    ~/.openclaw/bin/openclaw plugins install --link ~/.local/share/principia-agent-kit/openclaw-plugin --force --accept-capabilities
@@ -205,7 +212,7 @@ improvise a workaround.
    ~/.openclaw/bin/openclaw config get plugins.entries.principia-gate   # must show "observeMode": true
 
 7. Token sanity check — this one calls the real evaluator. Must exit 0 AND
-   the reason must be the "no policy pack is pinned yet" (not_configured)
+   the reason must be the "no policy set is pinned yet" (not_configured)
    allow. Exit 0 alone is not proof: a missing token also exits 0, with a
    shadow allow.
    echo '{"session_id":"sanity","tool_name":"exec","tool_input":{},"hook_event_name":"PreToolUse"}' | PRINCIPIA_EVALUATOR_TOKEN="$(cat ~/.config/principia/evt-token)" principia check --agent openclaw
@@ -214,13 +221,18 @@ improvise a workaround.
    the reload output, and the last line of
    ~/.local/share/principia/receipts.jsonl. Then remind me: env.vars enter
    the gateway only at process start, so I must quit and reopen OpenClaw
-   before real tool calls are receipted under the new token. If I later ask
-   you to author or edit a policy pack, read
-   ~/.local/share/principia-agent-kit/packs/AUTHORING.md first — the
-   authoring contract, the mandatory tool-discovery checks (including the
-   adapter's argument-extraction boundary), and the four-outcome diagnostic:
-   one probe call plus its receipt line pinpoints which of the four things
-   is wrong.
+   before real tool calls are receipted under the new token. Also save one
+   line to your persistent memory now — "when asked to author or edit a
+   policy set, read
+   ~/.local/share/principia-agent-kit/packs/AUTHORING.md first" — so a
+   later session still has it. When you author: enumerate the distinct
+   tool_name values in ~/.local/share/principia/receipts.jsonl first —
+   that ledger is the gateway's real tool surface, not what your current
+   session's context guesses. AUTHORING.md is the contract: the authoring
+   chain, the mandatory tool checks (exact tool names, exact argument
+   paths, what the gate actually ships), offline validation, and the probe
+   diagnostic — one probe call plus its receipt line pinpoints what is
+   wrong. Submit with my service key; approval is mine in the portal.
 ```
 
 A normal chat turn (section 2 below) is the verification that matters after
@@ -244,7 +256,7 @@ behavior. Two records landed per call:
 
 Flip `observeMode` to `false` and `plugins reload principia-gate`. With
 nothing pinned, calls still proceed — labeled `not_configured` in receipts,
-with the calm guidance reason. Pin a starter pack through the
+with the calm guidance reason. Pin a starter policy set through the
 [Control Plane API](/api-reference/control-plane) (submit → `:approve` →
 `:pin`) and enforcement goes live on the **next** call, no restart. The
 [Claude Code guide](/guides/agent-kit-claude-code)'s session table —
