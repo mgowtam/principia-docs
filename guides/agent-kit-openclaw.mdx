@@ -25,13 +25,17 @@ if you hand setup to your agent) — do it between agent runs. How:
 
 The [manual walkthrough](#1-account-and-credentials) below is shell work —
 exactly what your agent does all day. Two preparatory moves are yours
-alone: sign up and mint the evaluator token (walkthrough step 1 has the
-exact commands), and put the token where the agent can read it but chat
-history cannot:
+alone:
+
+1. **Mint the evaluator token** — [walkthrough step 1](#1-account-and-credentials)
+   has the exact commands. The mint prints it exactly once: a 93-character
+   secret starting with `evt_…`.
+2. **Save it where the agent can read it but chat history cannot**:
 
 ```bash
 mkdir -p ~/.config/principia && chmod 700 ~/.config/principia
-# paste the 93-character token into this file (one line), save, then:
+# paste the evt_… evaluator token you just minted into this file — one
+# line, all 93 characters, save, then:
 chmod 600 ~/.config/principia/evt-token
 ```
 
