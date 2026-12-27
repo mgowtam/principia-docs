@@ -1,0 +1,88 @@
+---
+title: "The domain model"
+description: "The vocabulary your rules speak: telemetry sources, mappings, concepts, daily totals, and the levers that bound them."
+icon: "diagram-project"
+---
+
+The domain model is the bridge between what an agent's tools technically
+return and what a business rule is allowed to say. Every policy bound to a
+daily total, every check the platform runs, runs through this one graph —
+so it is written to be read by risk owners, not only by engineers.
+
+```mermaid
+flowchart LR
+    S["Telemetry source
+    where the value lives"] -->|reads| M["Mapping
+    how it is translated"]
+    M -->|means| C["Concept
+    the business quantity"]
+    C -->|feeds| T["Daily total
+    counted across the day's calls"]
+    L["Operational lever
+    a human's mandate"] -->|bounds| C
+```
+
+## The node types
+
+| Node | What it is | Example |
+|---|---|---|
+| **Telemetry source** | Where a value lives inside a tool call: the tool's name and the JSON path to read. The only layer that knows a vendor's encoding. | `charge_card` → `arguments.amount` |
+| **Mapping** | The deterministic translation of that raw value into the concept's scale — cents to dollars, a case-folded email, a lookup table. A fixed formula or lookup table; nothing here calls a model. | `amount ÷ 100` |
+| **Concept** | A business quantity in its own units, with an enterprise-wide key. This is the thing rules speak about. | `spend_amount` (USD) |
+| **Daily total** | A number the platform counts up by itself across a day's passing calls — a sum of values or a count of calls. No call carries it; no mapping produces it. | `daily_spend` (USD/day) |
+| **Operational lever** | A constraint a person owns — a ceiling, a floor, a blocked list. The only node allowed to bound a concept. | "Refund Cap", owner: the CFO |
+
+The separation is deliberate: engineering tools read and write **concepts**;
+business people adjust **levers**; the graph is the only thing allowed to
+bind the two. Engineering can rename a tool or ship a new API version
+without touching a single mandate — the mapping layer absorbs the change.
+
+## The four relationships
+
+- **reads** — a source feeding a mapping.
+- **means** — a mapping producing a concept: "this raw number *means*
+  spend in dollars".
+- **bounds** — a lever constraining a concept, carrying the actual rule:
+  a variable (`max_refund`), a comparator (`max`), and a value (`500`).
+- **feeds** — a concept contributing to a daily total.
+
+Each pairing is exclusive — a source can only be *read*, a concept can only
+be *fed* — which is why the editor can offer exactly the relationships that
+are legal from where you are.
+
+## The wiring rules, and why the editor refuses things
+
+The rules below keep every translation reproducible, which is what makes a
+bound enforceable and an audit trail trustworthy:
+
+- A source feeds **exactly one** mapping, and a mapping produces **exactly
+  one** concept — one path, one meaning. A second path into the same
+  concept is a second mapping, not a second edge.
+- Only levers bound concepts. Two levers bounding the same concept is a
+  *competing mandate* — when both can hold, the strictest wins and the
+  override is flagged for a human; a flat contradiction (two levers fixing
+  different exact values) is refused at approval.
+- A daily total is **fed, never produced**: concepts contribute to it, and
+  no mapping may produce one.
+- The graph is acyclic by construction: sources and levers are starting
+  points, and every path ends at a daily total.
+
+When the editor refuses a relationship, it is quoting one of these rules —
+the message names the rule and the fix.
+
+## Business units
+
+The vocabulary belongs to the whole organization — a concept like
+"strategic account" means the same thing everywhere — but the *wiring*
+belongs to a business unit: Lending and Payments both populate the same
+concept from entirely different systems, and neither unit's wiring shows up
+in the other's. A relationship names its unit explicitly. (One nuance: a concept a lever
+actually bounds lives in one unit, and a daily total counts its own unit
+only.)
+
+## How it changes
+
+Edits in the portal's graph editor are submitted as a **new draft version**;
+the version your organization pinned keeps governing until that draft is
+approved and pinned. See [the policy chain](/core-concepts/policy-chain) for
+the draft → approve → pin flow.

@@ -36,6 +36,7 @@
             "pages": [
               "core-concepts/semantic-firewall",
               "core-concepts/lifecycle",
+              "core-concepts/domain-model",
               "core-concepts/policy-chain",
               "core-concepts/enforcement",
               "core-concepts/receipts"
