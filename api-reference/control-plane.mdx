@@ -1,6 +1,6 @@
 ---
 title: "Control Plane API"
-description: "Tenancy, call logs, policy sets, approvals, pins, events, and credentials — everything behind the Portal."
+description: "Tenancy, traffic samples, policy sets, approvals, pins, events, and credentials — everything behind the Portal."
 icon: "server"
 ---
 
@@ -8,6 +8,18 @@ The Control Plane API is the authoring plane: register recorded agent
 traffic, submit policy sets for review, approve and pin them, and manage
 credentials. It deliberately sits **outside** the agent's request path —
 enforcement never depends on this service being up.
+
+<Note>
+  A **traffic sample** is a representative excerpt of your agents' recorded
+  tool calls, uploaded as authoring evidence — not an operational log (that's
+  the audit trail and events ledger). It anchors the mapping-lint check: the
+  richer the sample, the stronger the proof that every policy mapping
+  resolves on the argument shapes your calls actually contain. It is never a
+  completeness contract — omitting calls or whole tools only weakens the
+  lint, loudly (skipped or flagged), never silently. And nothing in it
+  authorizes anything at runtime: enforcement fails closed on call shapes
+  the sample never saw.
+</Note>
 
 **Base URL:** `https://api.principiaos.com`
 
@@ -31,8 +43,8 @@ Roles are a ladder — each role includes everything below it:
 
 | Role | Can |
 |---|---|
-| `auditor` | Read anything: call logs, policy sets, pins, events, audit trail |
-| `service` | + upload call logs, submit policy sets |
+| `auditor` | Read anything: traffic samples, policy sets, pins, events, audit trail |
+| `service` | + upload traffic samples, submit policy sets |
 | `admin` | + approve/reject/retire/pin, issue and revoke keys and evaluator tokens, emit manual events |
 
 ## Error envelope
@@ -47,8 +59,8 @@ Every error shares one envelope:
 
 | Endpoint | Roles | What it does |
 |---|---|---|
-| `POST /api/v1/call-logs` | service, admin | Register a call log (JSONL or exgress receipts export); returns the day-one data-quality profile. Idempotent by content |
-| `GET /api/v1/call-logs` · `GET /api/v1/call-logs/{id}` | any | List (summaries), read (with the profile) |
+| `POST /api/v1/traffic-samples` | service, admin | Register a traffic sample (JSONL or exgress receipts export); returns the day-one data-quality profile. Idempotent by content |
+| `GET /api/v1/traffic-samples` · `GET /api/v1/traffic-samples/{id}` | any | List (summaries), read (with the profile) |
 | `POST /api/v1/policy-sets` | service, admin | Submit domain model + policy set (+ rulebook); runs the three checks, creates a numbered draft |
 | `GET /api/v1/policy-sets` · `GET /api/v1/policy-sets/{version}` | any | List, read with the stored check results |
 | `POST /api/v1/policy-sets/{version}:approve` | admin | Compile, persist insert-only, append the pin. Refused (`409`) while any check fails or the digest has drifted |
@@ -71,20 +83,18 @@ The four calls that take an organization from empty to enforcing:
 
 ```bash
 # 1. Register recorded traffic (idempotent by content).
-curl -X POST https://api.principiaos.com/api/v1/call-logs \
+curl -X POST https://api.principiaos.com/api/v1/traffic-samples \
   -H "Authorization: Bearer $ADMIN" \
   -F source=jsonl -F file=@calls.jsonl
 
 # 2. Submit a policy set for review; read the three check results in the response.
-#    call_log_id anchors the mapping-lint check — it proves each mapping can
-#    resolve on the argument shapes your calls actually contain (a mapping
-#    that can never resolve would deny every matched call at runtime).
-#    Optional: omit it when there is no traffic yet (personal packs) and
-#    mapping-lint is reported as skipped; approval then rests on compile +
-#    traceability. Attach a log once you have real calls to lint against.
+#    traffic_sample_id anchors the mapping-lint check — see the note above for
+#    what the sample proves and what it deliberately doesn't require.
+#    Optional: omit it when there is no traffic yet (personal packs); approval
+#    then rests on compile + traceability.
 curl -X POST https://api.principiaos.com/api/v1/policy-sets \
   -H "Authorization: Bearer $ADMIN" \
-  -F label=margin-policy-v1 -F call_log_id=clg_… \
+  -F label=margin-policy-v1 -F traffic_sample_id=tsp_… \
   -F domain_model=@domain-model.json -F policy=@policy-set.json -F rulebook=@rulebook.md
 
 # 3. After review: approve. Refused with 409 unless all checks are green

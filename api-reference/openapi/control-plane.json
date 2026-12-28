@@ -3,7 +3,7 @@
   "info": {
     "title": "Principia Control Plane API",
     "version": "0.2.0",
-    "description": "Policy sets, pins, evaluator tokens, API keys, call logs, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
+    "description": "Policy sets, pins, evaluator tokens, API keys, traffic samples, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
   },
   "paths": {
     "/health": {
@@ -90,14 +90,14 @@
         }
       }
     },
-    "/api/v1/call-logs": {
+    "/api/v1/traffic-samples": {
       "post": {
         "tags": [
-          "call-logs"
+          "traffic-samples"
         ],
-        "summary": "Register a call log (JSONL or exgress receipts export)",
-        "description": "Registers the upload as a call log, or returns the existing log when\nthe same bytes were already registered. Idempotent by content.",
-        "operationId": "ingest_call_log_api_v1_call_logs_post",
+        "summary": "Register a traffic sample (JSONL or exgress receipts export)",
+        "description": "Registers the upload as a traffic sample, or returns the existing sample when\nthe same bytes were already registered. Idempotent by content.",
+        "operationId": "ingest_traffic_sample_api_v1_traffic_samples_post",
         "security": [
           {
             "HTTPBearer": []
@@ -108,7 +108,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_ingest_call_log_api_v1_call_logs_post"
+                "$ref": "#/components/schemas/Body_ingest_traffic_sample_api_v1_traffic_samples_post"
               }
             }
           }
@@ -119,7 +119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CallLogResponse"
+                  "$ref": "#/components/schemas/TrafficSampleResponse"
                 }
               }
             }
@@ -138,11 +138,11 @@
       },
       "get": {
         "tags": [
-          "call-logs"
+          "traffic-samples"
         ],
-        "summary": "List call logs",
-        "description": "The most recent call logs, newest first, without their profiles.",
-        "operationId": "list_call_logs_api_v1_call_logs_get",
+        "summary": "List traffic samples",
+        "description": "The most recent traffic samples, newest first, without their profiles.",
+        "operationId": "list_traffic_samples_api_v1_traffic_samples_get",
         "security": [
           {
             "HTTPBearer": []
@@ -172,9 +172,9 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/CallLogSummary"
+                    "$ref": "#/components/schemas/TrafficSampleSummary"
                   },
-                  "title": "Response List Call Logs Api V1 Call Logs Get"
+                  "title": "Response List Traffic Samples Api V1 Traffic Samples Get"
                 }
               }
             }
@@ -192,13 +192,13 @@
         }
       }
     },
-    "/api/v1/call-logs/{call_log_id}": {
+    "/api/v1/traffic-samples/{traffic_sample_id}": {
       "get": {
         "tags": [
-          "call-logs"
+          "traffic-samples"
         ],
-        "summary": "Get a call log",
-        "operationId": "get_call_log_api_v1_call_logs__call_log_id__get",
+        "summary": "Get a traffic sample",
+        "operationId": "get_traffic_sample_api_v1_traffic_samples__traffic_sample_id__get",
         "security": [
           {
             "HTTPBearer": []
@@ -206,14 +206,14 @@
         ],
         "parameters": [
           {
-            "name": "call_log_id",
+            "name": "traffic_sample_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "minLength": 1,
               "maxLength": 128,
-              "title": "Call Log Id"
+              "title": "Traffic Sample Id"
             }
           }
         ],
@@ -223,7 +223,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CallLogResponse"
+                  "$ref": "#/components/schemas/TrafficSampleResponse"
                 }
               }
             }
@@ -376,6 +376,66 @@
                 "schema": {
                   "$ref": "#/components/schemas/PolicySetResponse"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/policy-sets/{version}/parts/{part}": {
+      "get": {
+        "tags": [
+          "policy-sets"
+        ],
+        "summary": "Get a policy-set version's authoring file (policy | domain_model | rulebook)",
+        "description": "The vaulted authoring bytes, exactly as submitted and re-verified\nagainst their digest on read — what the human is actually approving.\nDigests in `GET /{version}` answer \"is this the file I checked\"; this\nanswers \"what does the file say\".",
+        "operationId": "get_policy_set_part_api_v1_policy_sets__version__parts__part__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Version"
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "policy",
+                "domain_model",
+                "rulebook"
+              ],
+              "type": "string",
+              "title": "Part"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1202,6 +1262,159 @@
         }
       }
     },
+    "/api/v1/decision-records": {
+      "get": {
+        "tags": [
+          "decision-records"
+        ],
+        "summary": "The organization's decision log, newest first",
+        "description": "Org-scoped from the principal — never a URL or body parameter, like\nevery other table. Filters narrow the log; the cursor pages it.",
+        "operationId": "list_decision_records_api_v1_decision_records_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to one agent.",
+              "title": "Agent Id"
+            },
+            "description": "Filter to one agent."
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to one session.",
+              "title": "Session Id"
+            },
+            "description": "Filter to one session."
+          },
+          {
+            "name": "tool",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 256
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter to one tool name.",
+              "title": "Tool"
+            },
+            "description": "Filter to one tool name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "At most this many rows.",
+              "default": 100,
+              "title": "Limit"
+            },
+            "description": "At most this many rows."
+          },
+          {
+            "name": "before_occurred_at",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keyset cursor: the previous page's last `occurred_at`.",
+              "title": "Before Occurred At"
+            },
+            "description": "Keyset cursor: the previous page's last `occurred_at`."
+          },
+          {
+            "name": "before_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 9223372036854775807,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Keyset cursor: the previous page's last `id`.",
+              "title": "Before Id"
+            },
+            "description": "Keyset cursor: the previous page's last `id`."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecisionRecordResponse"
+                  },
+                  "title": "Response List Decision Records Api V1 Decision Records Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/self-serve/workspace": {
       "post": {
         "tags": [
@@ -1605,13 +1818,13 @@
         "title": "AuditLogResponse",
         "description": "One privileged action in the organization's audit trail."
       },
-      "Body_ingest_call_log_api_v1_call_logs_post": {
+      "Body_ingest_traffic_sample_api_v1_traffic_samples_post": {
         "properties": {
           "file": {
             "type": "string",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "The call log export."
+            "description": "The traffic sample export."
           },
           "source": {
             "type": "string",
@@ -1630,7 +1843,7 @@
               }
             ],
             "title": "Partner Label",
-            "description": "Optional label for the log, shown in list views."
+            "description": "Optional label for the sample, shown in list views."
           }
         },
         "type": "object",
@@ -1638,7 +1851,7 @@
           "file",
           "source"
         ],
-        "title": "Body_ingest_call_log_api_v1_call_logs_post"
+        "title": "Body_ingest_traffic_sample_api_v1_traffic_samples_post"
       },
       "Body_submit_api_v1_policy_sets_post": {
         "properties": {
@@ -1674,7 +1887,7 @@
             "title": "Label",
             "description": "Human label for the version."
           },
-          "call_log_id": {
+          "traffic_sample_id": {
             "anyOf": [
               {
                 "type": "string",
@@ -1684,8 +1897,8 @@
                 "type": "null"
               }
             ],
-            "title": "Call Log Id",
-            "description": "The call log the version was authored against — it anchors the mapping-lint check, which verifies each mapping against the argument shapes actually observed (a mapping that can never resolve would deny every matched call at runtime). Omit when there is none yet: mapping-lint is then reported as skipped, and approval is held to compile + traceability only."
+            "title": "Traffic Sample Id",
+            "description": "The traffic sample the version was authored against — it anchors the mapping-lint check, which verifies each mapping against the argument shapes actually observed (a mapping that can never resolve would deny every matched call at runtime). Omit when there is none yet: mapping-lint is then reported as skipped, and approval is held to compile + traceability only."
           }
         },
         "type": "object",
@@ -1696,24 +1909,38 @@
         ],
         "title": "Body_submit_api_v1_policy_sets_post"
       },
-      "CallLogResponse": {
+      "DecisionRecordResponse": {
         "properties": {
           "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "The call log's identifier."
+            "type": "integer",
+            "title": "Id"
           },
-          "digest": {
+          "agent_id": {
             "type": "string",
-            "title": "Digest",
-            "description": "Digest of the ingested source; content-addresses the log."
+            "title": "Agent Id"
           },
-          "source": {
+          "session_id": {
             "type": "string",
-            "title": "Source",
-            "description": "Provenance label of the ingested log."
+            "title": "Session Id"
           },
-          "partner_label": {
+          "tool_name": {
+            "type": "string",
+            "title": "Tool Name"
+          },
+          "request_method": {
+            "type": "string",
+            "title": "Request Method"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict"
+          },
+          "rule": {
             "anyOf": [
               {
                 "type": "string"
@@ -1722,108 +1949,9 @@
                 "type": "null"
               }
             ],
-            "title": "Partner Label",
-            "description": "Optional human label supplied at ingest."
+            "title": "Rule"
           },
-          "n_calls": {
-            "type": "integer",
-            "title": "N Calls",
-            "description": "Number of calls in the log."
-          },
-          "n_quarantined": {
-            "type": "integer",
-            "title": "N Quarantined",
-            "description": "Lines refused at ingest — each accounted for in the quarantine report."
-          },
-          "quarantine_report": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Quarantine Report",
-            "description": "Per-reason counts, the refused lines (up to a cap), and whether the list was truncated — every refused line is accounted for."
-          },
-          "tool_histogram": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object",
-            "title": "Tool Histogram",
-            "description": "Tool name → call count."
-          },
-          "time_start": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time Start",
-            "description": "Earliest call timestamp in the log (absent when the log carries none)."
-          },
-          "time_end": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Time End",
-            "description": "Latest call timestamp in the log (absent when the log carries none)."
-          },
-          "argument_shapes": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Argument Shapes",
-            "description": "tool → parameter path → {types, present, of} — the observed shapes the mapping-lint check uses to verify policy sources against observed calls."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "When the log was registered."
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "digest",
-          "source",
-          "partner_label",
-          "n_calls",
-          "n_quarantined",
-          "quarantine_report",
-          "tool_histogram",
-          "time_start",
-          "time_end",
-          "argument_shapes",
-          "created_at"
-        ],
-        "title": "CallLogResponse",
-        "description": "A registered call log and its day-one data-quality profile (§8.1)."
-      },
-      "CallLogSummary": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id",
-            "description": "The call log's identifier."
-          },
-          "digest": {
-            "type": "string",
-            "title": "Digest",
-            "description": "Digest of the ingested source; content-addresses the log."
-          },
-          "source": {
-            "type": "string",
-            "title": "Source",
-            "description": "Provenance label of the ingested log."
-          },
-          "partner_label": {
+          "outcome": {
             "anyOf": [
               {
                 "type": "string"
@@ -1832,66 +1960,47 @@
                 "type": "null"
               }
             ],
-            "title": "Partner Label",
-            "description": "Optional human label supplied at ingest."
+            "title": "Outcome"
           },
-          "n_calls": {
-            "type": "integer",
-            "title": "N Calls",
-            "description": "Number of calls in the log."
-          },
-          "n_quarantined": {
-            "type": "integer",
-            "title": "N Quarantined",
-            "description": "Lines refused at ingest — each accounted for in the quarantine report."
-          },
-          "time_start": {
+          "policy_version": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Time Start",
-            "description": "Earliest call timestamp in the log (absent when the log carries none)."
+            "title": "Policy Version"
           },
-          "time_end": {
+          "policy_digest": {
             "anyOf": [
               {
-                "type": "string",
-                "format": "date-time"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Time End",
-            "description": "Latest call timestamp in the log (absent when the log carries none)."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At",
-            "description": "When the log was registered."
+            "title": "Policy Digest"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "digest",
-          "source",
-          "partner_label",
-          "n_calls",
-          "n_quarantined",
-          "time_start",
-          "time_end",
-          "created_at"
+          "agent_id",
+          "session_id",
+          "tool_name",
+          "request_method",
+          "occurred_at",
+          "verdict",
+          "rule",
+          "outcome",
+          "policy_version",
+          "policy_digest"
         ],
-        "title": "CallLogSummary",
-        "description": "A call log as one row of a list: its counts and dates. The profile —\nhistogram, argument shapes, quarantine report — is on `GET /{id}`; a list\nthat carried it would move megabytes to render a table."
+        "title": "DecisionRecordResponse",
+        "description": "One row of the agent detail page's decision log\n(decision-ledger-design.md §5): what the evaluator *decided* — verdict,\nsignal, coverage label, replay anchor — and the call metadata needed to\norder and group it. Metadata only, by construction: there is no field\nthat could carry arguments or per-call prose, and `org_id` is the\nprincipal's tenancy, never a row field."
       },
       "EmitEventRequest": {
         "properties": {
@@ -2361,7 +2470,7 @@
             "title": "Label",
             "description": "Human label given at submission."
           },
-          "call_log_id": {
+          "traffic_sample_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2370,8 +2479,8 @@
                 "type": "null"
               }
             ],
-            "title": "Call Log Id",
-            "description": "The call log this version was authored against, if any."
+            "title": "Traffic Sample Id",
+            "description": "The traffic sample this version was authored against, if any."
           },
           "parts": {
             "$ref": "#/components/schemas/PolicySetParts",
@@ -2463,7 +2572,7 @@
           "version",
           "status",
           "label",
-          "call_log_id",
+          "traffic_sample_id",
           "parts",
           "policy_checks_digest",
           "checks_passed",
@@ -2500,7 +2609,7 @@
             "title": "Label",
             "description": "Human label given at submission."
           },
-          "call_log_id": {
+          "traffic_sample_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -2509,8 +2618,8 @@
                 "type": "null"
               }
             ],
-            "title": "Call Log Id",
-            "description": "The call log this version was authored against, if any."
+            "title": "Traffic Sample Id",
+            "description": "The traffic sample this version was authored against, if any."
           },
           "parts": {
             "$ref": "#/components/schemas/PolicySetParts",
@@ -2593,7 +2702,7 @@
           "version",
           "status",
           "label",
-          "call_log_id",
+          "traffic_sample_id",
           "parts",
           "policy_checks_digest",
           "checks_passed",
@@ -2694,6 +2803,203 @@
         ],
         "title": "SigningKeyStatus",
         "description": "Whether a pack-signing key is configured. Never any key material."
+      },
+      "TrafficSampleResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The traffic sample's identifier."
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "description": "Digest of the ingested source; content-addresses the sample."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Provenance label of the ingested sample."
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "Optional human label supplied at ingest."
+          },
+          "n_calls": {
+            "type": "integer",
+            "title": "N Calls",
+            "description": "Number of calls in the sample."
+          },
+          "n_quarantined": {
+            "type": "integer",
+            "title": "N Quarantined",
+            "description": "Lines refused at ingest — each accounted for in the quarantine report."
+          },
+          "quarantine_report": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Quarantine Report",
+            "description": "Per-reason counts, the refused lines (up to a cap), and whether the list was truncated — every refused line is accounted for."
+          },
+          "tool_histogram": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Tool Histogram",
+            "description": "Tool name → call count."
+          },
+          "time_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Start",
+            "description": "Earliest call timestamp in the sample (absent when it carries none)."
+          },
+          "time_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time End",
+            "description": "Latest call timestamp in the sample (absent when it carries none)."
+          },
+          "argument_shapes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Argument Shapes",
+            "description": "tool → parameter path → {types, present, of} — the observed shapes the mapping-lint check uses to verify policy sources against observed calls."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the sample was registered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "source",
+          "partner_label",
+          "n_calls",
+          "n_quarantined",
+          "quarantine_report",
+          "tool_histogram",
+          "time_start",
+          "time_end",
+          "argument_shapes",
+          "created_at"
+        ],
+        "title": "TrafficSampleResponse",
+        "description": "A registered traffic sample and its day-one data-quality profile (§8.1)."
+      },
+      "TrafficSampleSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The traffic sample's identifier."
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "description": "Digest of the ingested source; content-addresses the sample."
+          },
+          "source": {
+            "type": "string",
+            "title": "Source",
+            "description": "Provenance label of the ingested sample."
+          },
+          "partner_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Label",
+            "description": "Optional human label supplied at ingest."
+          },
+          "n_calls": {
+            "type": "integer",
+            "title": "N Calls",
+            "description": "Number of calls in the sample."
+          },
+          "n_quarantined": {
+            "type": "integer",
+            "title": "N Quarantined",
+            "description": "Lines refused at ingest — each accounted for in the quarantine report."
+          },
+          "time_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Start",
+            "description": "Earliest call timestamp in the sample (absent when it carries none)."
+          },
+          "time_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time End",
+            "description": "Latest call timestamp in the sample (absent when it carries none)."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "When the sample was registered."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "digest",
+          "source",
+          "partner_label",
+          "n_calls",
+          "n_quarantined",
+          "time_start",
+          "time_end",
+          "created_at"
+        ],
+        "title": "TrafficSampleSummary",
+        "description": "A traffic sample as one row of a list: its counts and dates. The profile —\nhistogram, argument shapes, quarantine report — is on `GET /{id}`; a list\nthat carried it would move megabytes to render a table."
       },
       "TtfeResponse": {
         "properties": {

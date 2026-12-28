@@ -41,7 +41,7 @@ META = {
     "cp": {
         "title": "Principia Control Plane API",
         "description": (
-            "Policy sets, pins, evaluator tokens, API keys, call logs, events, and the audit "
+            "Policy sets, pins, evaluator tokens, API keys, traffic samples, events, and the audit "
             "log. `/api/v1` endpoints authenticate with a `cpk_` API key "
             "(`Authorization: Bearer cpk_…`) that resolves the organization and the caller's "
             "role on the ladder `auditor` < `service` < `admin` — except "
@@ -84,17 +84,17 @@ OPS_CP = {
         "summary": "Readiness",
         "description": "Unauthenticated readiness: dependency reachability only — never tenant data, never key material.",
     },
-    # -- call logs ------------------------------------------------------------
-    ("POST", "/api/v1/call-logs"): {
-        "summary": "Ingest a call log",
-        "description": "Registers a call log and computes its day-one data-quality profile: tool histogram, per-tool argument shapes, and a quarantine report that accounts for every refused line.",
+    # -- traffic samples ----------------------------
+    ("POST", "/api/v1/traffic-samples"): {
+        "summary": "Ingest a traffic sample",
+        "description": "Registers a traffic sample and computes its day-one data-quality profile: tool histogram, per-tool argument shapes, and a quarantine report that accounts for every refused line.",
     },
-    ("GET", "/api/v1/call-logs"): {
-        "summary": "List call logs",
+    ("GET", "/api/v1/traffic-samples"): {
+        "summary": "List traffic samples",
         "description": "Summaries only — counts and dates. The full profile lives on the detail endpoint; a list that carried histograms would move megabytes to render a table.",
     },
-    ("GET", "/api/v1/call-logs/{call_log_id}"): {
-        "summary": "Get a call log",
+    ("GET", "/api/v1/traffic-samples/{traffic_sample_id}"): {
+        "summary": "Get a traffic sample",
         "description": "The full day-one data-quality profile: tool histogram, argument shapes, and the quarantine report.",
     },
     # -- policy sets ----------------------------------------------------------
@@ -243,37 +243,37 @@ _ACTOR = "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id
 # ---------------------------------------------------------------------------
 
 FIELDS_CP = {
-    "CallLogSummary": {
-        "id": "The call log's identifier.",
-        "digest": "Digest of the ingested source; content-addresses the log.",
-        "source": "Provenance label of the ingested log.",
+    "TrafficSampleSummary": {
+        "id": "The traffic sample's identifier.",
+        "digest": "Digest of the ingested source; content-addresses the sample.",
+        "source": "Provenance label of the ingested sample.",
         "partner_label": "Optional human label supplied at ingest.",
-        "n_calls": "Number of calls in the log.",
+        "n_calls": "Number of calls in the sample.",
         "n_quarantined": "Lines refused at ingest — each accounted for in the quarantine report.",
-        "time_start": "Earliest call timestamp in the log (absent when the log carries none).",
-        "time_end": "Latest call timestamp in the log (absent when the log carries none).",
-        "created_at": "When the log was registered.",
+        "time_start": "Earliest call timestamp in the sample (absent when it carries none).",
+        "time_end": "Latest call timestamp in the sample (absent when it carries none).",
+        "created_at": "When the sample was registered.",
     },
-    "CallLogResponse": {
-        "id": "The call log's identifier.",
-        "digest": "Digest of the ingested source; content-addresses the log.",
-        "source": "Provenance label of the ingested log.",
+    "TrafficSampleResponse": {
+        "id": "The traffic sample's identifier.",
+        "digest": "Digest of the ingested source; content-addresses the sample.",
+        "source": "Provenance label of the ingested sample.",
         "partner_label": "Optional human label supplied at ingest.",
-        "n_calls": "Number of calls in the log.",
+        "n_calls": "Number of calls in the sample.",
         "n_quarantined": "Lines refused at ingest — each accounted for in the quarantine report.",
         "quarantine_report": "Per-reason counts, the refused lines (up to a cap), and whether the list was truncated — every refused line is accounted for.",
         "tool_histogram": "Tool name → call count.",
-        "time_start": "Earliest call timestamp in the log (absent when the log carries none).",
-        "time_end": "Latest call timestamp in the log (absent when the log carries none).",
+        "time_start": "Earliest call timestamp in the sample (absent when it carries none).",
+        "time_end": "Latest call timestamp in the sample (absent when it carries none).",
         "argument_shapes": "tool → parameter path → {types, present, of} — the observed shapes the mapping-lint check uses to verify policy sources against observed calls.",
-        "created_at": "When the log was registered.",
+        "created_at": "When the sample was registered.",
     },
     "PolicySetSummary": {
         "id": "The policy set's identifier.",
         "version": "The organization-scoped version number.",
         "status": "Lifecycle state (`draft`/`approved`/`rejected`/`retired`), advanced by the `:approve`/`:reject`/`:retire` actions. Pinning is tracked separately in the pin history.",
         "label": "Human label given at submission.",
-        "call_log_id": "The call log this version was authored against, if any.",
+        "traffic_sample_id": "The traffic sample this version was authored against, if any.",
         "parts": "The three authoring-file digests — ids of vaulted, content-addressed files.",
         "policy_checks_digest": "Digest over the stored policy-check results.",
         "checks_passed": "Whether all three policy checks passed at submission.",
@@ -289,7 +289,7 @@ FIELDS_CP = {
         "version": "The organization-scoped version number.",
         "status": "Lifecycle state (`draft`/`approved`/`rejected`/`retired`), advanced by the `:approve`/`:reject`/`:retire` actions.",
         "label": "Human label given at submission.",
-        "call_log_id": "The call log this version was authored against, if any.",
+        "traffic_sample_id": "The traffic sample this version was authored against, if any.",
         "parts": "The three authoring-file digests.",
         "policy_checks_digest": "Digest over the stored policy-check results.",
         "checks_passed": "Whether all three policy checks passed at submission.",
@@ -342,8 +342,8 @@ FIELDS_CP = {
         "pinned_at": "When the pin row was appended.",
         "note": "When the pin takes effect on the data plane.",
     },
-    "Body_ingest_call_log_api_v1_call_logs_post": {
-        "partner_label": "Optional label for the log, shown in list views.",
+    "Body_ingest_traffic_sample_api_v1_traffic_samples_post": {
+        "partner_label": "Optional label for the sample, shown in list views.",
     },
     "Body_submit_api_v1_policy_sets_post": {
         "label": "Human label for the version.",
