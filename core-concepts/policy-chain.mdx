@@ -11,9 +11,9 @@ content-addressed or append-only, with **zero mutable cells** between them.
 flowchart TD
     subgraph vault["Content-addressed file vault"]
         F1["files (domain model, policy set, rulebook)"]
-        F2["files (call log)"]
+        F2["files (traffic sample)"]
     end
-    F2 --> CL["call_logs
+    F2 --> CL["traffic_samples
     + data-quality profile"]
     CL -->|profiles the mapping lint| PS["policy_sets
     numbered drafts 1, 2, 3…"]
@@ -36,7 +36,7 @@ because pins are append-only, even the "now" pointer is an immutable log.
 
 ## The file vault is content-addressed
 
-Every input — domain model, policy set, rulebook, call log — is vaulted by
+Every input — domain model, policy set, rulebook, traffic sample — is vaulted by
 its SHA-256 digest, keyed per organization: `(org_id, digest)`. Uploading
 identical bytes twice is a no-op; two organizations uploading identical bytes
 get isolated rows (the organization is part of the key, so there is no
@@ -80,7 +80,7 @@ The insert-only and append-only layers are guarded three deep:
 
 ## Zero silent drops
 
-A call-log line that fails the strict schema is **quarantined** — with its
+A traffic-sample line that fails the strict schema is **quarantined** — with its
 line number and reason — and never keeps its neighbours out. The registration
 response carries a data-quality profile: tool histogram, argument shapes, and
 the quarantine report. Every line of every upload is accounted for.

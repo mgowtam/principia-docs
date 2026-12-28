@@ -28,13 +28,13 @@ flowchart LR
 
 A policy set submission carries three content-addressed files — the **domain
 model**, the **policy set**, and optionally the **rulebook** — plus,
-optionally, the **call log** it was authored against. Submission runs three
+optionally, the **traffic sample** it was authored against. Submission runs three
 deterministic checks and stores the results with the draft:
 
 | Check | What it proves |
 |---|---|
 | **Compile** | The policy set compiles cleanly against the domain model (strictest-wins resolution; unsatisfiable pairs are rejected here, not at 2am in production) |
-| **Mapping lint** | Every concept's parameter path actually exists in the recorded traffic profile. With no call log attached the check is reported as **skipped** — the residual risk (an unresolvable mapping denies its tool at runtime, fail-closed) is stated in the result |
+| **Mapping lint** | Every concept's parameter path actually exists in the recorded traffic profile. With no traffic sample attached the check is reported as **skipped** — the residual risk (an unresolvable mapping denies its tool at runtime, fail-closed) is stated in the result |
 | **Traceability** | Every rule traces to a rulebook entry — no orphan rules |
 
 A policy that compiles to more than 20,000 rows is refused at submission —
@@ -74,7 +74,7 @@ anchored to the exact compiled policy that decided it.
 ## Every mutation is audited
 
 Every governance and credential mutation — approve, reject, retire, re-pin,
-key issuance and revocation, every ledger event, every registered call log —
+key issuance and revocation, every ledger event, every registered traffic sample —
 appends to the organization's `audit_log` **in the same transaction** as the
 mutation it describes. The audit trail can never disagree with the state it
 explains.
