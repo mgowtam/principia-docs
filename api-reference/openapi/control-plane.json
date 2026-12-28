@@ -3,7 +3,7 @@
   "info": {
     "title": "Principia Control Plane API",
     "version": "0.2.0",
-    "description": "Policy sets, pins, evaluator tokens, API keys, traffic samples, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except `/self-serve/workspace`, which authenticates the WorkOS user token, and the waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
+    "description": "Policy sets, pins, evaluator tokens, API keys, traffic samples, events, and the audit log. `/api/v1` endpoints authenticate with a `cpk_` API key (`Authorization: Bearer cpk_…`) that resolves the organization and the caller's role on the ladder `auditor` < `service` < `admin` — except the waitlist signup, which is open (an authenticated bearer gets its signup org-stamped)."
   },
   "paths": {
     "/health": {
@@ -1415,79 +1415,7 @@
         }
       }
     },
-    "/api/v1/self-serve/workspace": {
-      "post": {
-        "tags": [
-          "self-serve"
-        ],
-        "summary": "Provision the caller's personal workspace",
-        "description": "201 when this call created the workspace; 200 when it completed (or\nconfirmed) an earlier attempt's — or a concurrent twin's — work;\n`resumed` says which. A WorkOS API failure answers `503\nprovisioning_unavailable`: the state is resumable, so retrying is the\nfix, not an error report.",
-        "operationId": "provision_organization_api_v1_self_serve_workspace_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SelfServeProvisionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SelfServeOrganizationResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/waitlist": {
-      "get": {
-        "tags": [
-          "waitlist"
-        ],
-        "summary": "Waitlist demand summary (admin)",
-        "description": "Total signups and counts by source — the §8 demand metric. Rows and\nemails never leave the database: see the module docstring for why the\nadmin gate is not a license to read them.",
-        "operationId": "waitlist_demand_api_v1_waitlist_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WaitlistSummaryResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      },
       "post": {
         "tags": [
           "waitlist"
@@ -2716,73 +2644,6 @@
         "title": "PolicySetSummary",
         "description": "A policy-set version without its check results (list views)."
       },
-      "SelfServeOrganizationResponse": {
-        "properties": {
-          "organization": {
-            "type": "string",
-            "title": "Organization",
-            "description": "The workspace's organization id."
-          },
-          "name": {
-            "type": "string",
-            "title": "Name",
-            "description": "The workspace's name."
-          },
-          "workos_org_id": {
-            "type": "string",
-            "title": "Workos Org Id",
-            "description": "The linked WorkOS organization id."
-          },
-          "resumed": {
-            "type": "boolean",
-            "title": "Resumed",
-            "description": "True when this call completed an earlier attempt's work (200) rather than created it (201)."
-          }
-        },
-        "type": "object",
-        "required": [
-          "organization",
-          "name",
-          "workos_org_id",
-          "resumed"
-        ],
-        "title": "SelfServeOrganizationResponse",
-        "description": "The provisioned workspace. `resumed` says whether this call created\nit (201) or completed an earlier attempt's work (200). The API-level\nnouns stay `organization`/`workos_org_id` — consistent with the sibling\nresponses, machine-consumed by the webapp server; §4.2's branding rule\ngoverns what the PORTAL renders (never \"organization\"), and the route\nitself is `/self-serve/workspace`."
-      },
-      "SelfServeProvisionRequest": {
-        "properties": {
-          "display_name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 128
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Display Name",
-            "description": "Workspace naming hint (≤128 characters; control characters are refused). Naming only — never authorization."
-          },
-          "email": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 254
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Email",
-            "description": "Owner email hint (≤254 characters; control characters are refused). Naming only — never authorization."
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "SelfServeProvisionRequest",
-        "description": "Naming hints for the new personal workspace — never authorization:\nthe caller is whoever the bearer token verifies, and nothing in this\nbody can steer tenancy. `extra=\"forbid\"`: a casing typo (`displayName`)\nmust be a loud 422, not a silently ignored field that degrades every\nworkspace to \"Personal workspace\" (review finding, 2026-12-16)."
-      },
       "SigningKeyStatus": {
         "properties": {
           "configured": {
@@ -3167,30 +3028,6 @@
           "status"
         ],
         "title": "WaitlistSignupResponse"
-      },
-      "WaitlistSummaryResponse": {
-        "properties": {
-          "total": {
-            "type": "integer",
-            "title": "Total",
-            "description": "Total signups."
-          },
-          "by_source": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "type": "object",
-            "title": "By Source",
-            "description": "Signups per origin tag. Aggregates only — never rows, never emails."
-          }
-        },
-        "type": "object",
-        "required": [
-          "total",
-          "by_source"
-        ],
-        "title": "WaitlistSummaryResponse",
-        "description": "The demand metric (§8): how many people, from where, interested in\nwhich tier. Aggregates only — deliberately no rows, no emails: the\nadmin role belongs to every tenant's admin, and a row-level read here\nwould disclose other organizations' (and anonymous visitors') emails\nacross tenants (NFR-C3). The GA announcement list is an operator read\nfrom the database, not an API surface."
       }
     },
     "securitySchemes": {
