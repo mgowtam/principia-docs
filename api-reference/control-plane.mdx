@@ -88,12 +88,10 @@ curl -X POST https://api.principiaos.com/api/v1/traffic-samples \
   -F source=jsonl -F file=@calls.jsonl
 
 # 2. Submit a policy set for review; read the three check results in the response.
-#    traffic_sample_id anchors the mapping-lint check — it proves each mapping can
-#    resolve on the argument shapes your calls actually contain (a mapping
-#    that can never resolve would deny every matched call at runtime).
+#    traffic_sample_id anchors the mapping-lint check — see the note above for
+#    what the sample proves and what it deliberately doesn't require.
 #    Optional: omit it when there is no traffic yet (personal packs); approval
-#    then rests on compile + traceability. Attach a sample once you have real
-#    calls to lint against.
+#    then rests on compile + traceability.
 curl -X POST https://api.principiaos.com/api/v1/policy-sets \
   -H "Authorization: Bearer $ADMIN" \
   -F label=margin-policy-v1 -F traffic_sample_id=tsp_… \

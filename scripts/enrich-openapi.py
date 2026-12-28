@@ -84,7 +84,7 @@ OPS_CP = {
         "summary": "Readiness",
         "description": "Unauthenticated readiness: dependency reachability only — never tenant data, never key material.",
     },
-    # -- traffic samples ------------------------------------------------------------
+    # -- traffic samples ----------------------------
     ("POST", "/api/v1/traffic-samples"): {
         "summary": "Ingest a traffic sample",
         "description": "Registers a traffic sample and computes its day-one data-quality profile: tool histogram, per-tool argument shapes, and a quarantine report that accounts for every refused line.",
@@ -245,28 +245,28 @@ _ACTOR = "The acting principal — a `cpk_kid_…` key prefix or a `wos_<user_id
 FIELDS_CP = {
     "TrafficSampleSummary": {
         "id": "The traffic sample's identifier.",
-        "digest": "Digest of the ingested source; content-addresses the log.",
-        "source": "Provenance label of the ingested log.",
+        "digest": "Digest of the ingested source; content-addresses the sample.",
+        "source": "Provenance label of the ingested sample.",
         "partner_label": "Optional human label supplied at ingest.",
-        "n_calls": "Number of calls in the log.",
+        "n_calls": "Number of calls in the sample.",
         "n_quarantined": "Lines refused at ingest — each accounted for in the quarantine report.",
-        "time_start": "Earliest call timestamp in the log (absent when the log carries none).",
-        "time_end": "Latest call timestamp in the log (absent when the log carries none).",
-        "created_at": "When the log was registered.",
+        "time_start": "Earliest call timestamp in the sample (absent when it carries none).",
+        "time_end": "Latest call timestamp in the sample (absent when it carries none).",
+        "created_at": "When the sample was registered.",
     },
     "TrafficSampleResponse": {
         "id": "The traffic sample's identifier.",
-        "digest": "Digest of the ingested source; content-addresses the log.",
-        "source": "Provenance label of the ingested log.",
+        "digest": "Digest of the ingested source; content-addresses the sample.",
+        "source": "Provenance label of the ingested sample.",
         "partner_label": "Optional human label supplied at ingest.",
-        "n_calls": "Number of calls in the log.",
+        "n_calls": "Number of calls in the sample.",
         "n_quarantined": "Lines refused at ingest — each accounted for in the quarantine report.",
         "quarantine_report": "Per-reason counts, the refused lines (up to a cap), and whether the list was truncated — every refused line is accounted for.",
         "tool_histogram": "Tool name → call count.",
-        "time_start": "Earliest call timestamp in the log (absent when the log carries none).",
-        "time_end": "Latest call timestamp in the log (absent when the log carries none).",
+        "time_start": "Earliest call timestamp in the sample (absent when it carries none).",
+        "time_end": "Latest call timestamp in the sample (absent when it carries none).",
         "argument_shapes": "tool → parameter path → {types, present, of} — the observed shapes the mapping-lint check uses to verify policy sources against observed calls.",
-        "created_at": "When the log was registered.",
+        "created_at": "When the sample was registered.",
     },
     "PolicySetSummary": {
         "id": "The policy set's identifier.",
@@ -343,7 +343,7 @@ FIELDS_CP = {
         "note": "When the pin takes effect on the data plane.",
     },
     "Body_ingest_traffic_sample_api_v1_traffic_samples_post": {
-        "partner_label": "Optional label for the log, shown in list views.",
+        "partner_label": "Optional label for the sample, shown in list views.",
     },
     "Body_submit_api_v1_policy_sets_post": {
         "label": "Human label for the version.",

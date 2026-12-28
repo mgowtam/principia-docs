@@ -96,7 +96,7 @@
           "traffic-samples"
         ],
         "summary": "Register a traffic sample (JSONL or exgress receipts export)",
-        "description": "Registers the upload as a traffic sample, or returns the existing log when\nthe same bytes were already registered. Idempotent by content.",
+        "description": "Registers the upload as a traffic sample, or returns the existing sample when\nthe same bytes were already registered. Idempotent by content.",
         "operationId": "ingest_traffic_sample_api_v1_traffic_samples_post",
         "security": [
           {
@@ -1843,7 +1843,7 @@
               }
             ],
             "title": "Partner Label",
-            "description": "Optional label for the log, shown in list views."
+            "description": "Optional label for the sample, shown in list views."
           }
         },
         "type": "object",
@@ -2814,12 +2814,12 @@
           "digest": {
             "type": "string",
             "title": "Digest",
-            "description": "Digest of the ingested source; content-addresses the log."
+            "description": "Digest of the ingested source; content-addresses the sample."
           },
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Provenance label of the ingested log."
+            "description": "Provenance label of the ingested sample."
           },
           "partner_label": {
             "anyOf": [
@@ -2836,7 +2836,7 @@
           "n_calls": {
             "type": "integer",
             "title": "N Calls",
-            "description": "Number of calls in the log."
+            "description": "Number of calls in the sample."
           },
           "n_quarantined": {
             "type": "integer",
@@ -2868,7 +2868,7 @@
               }
             ],
             "title": "Time Start",
-            "description": "Earliest call timestamp in the log (absent when the log carries none)."
+            "description": "Earliest call timestamp in the sample (absent when it carries none)."
           },
           "time_end": {
             "anyOf": [
@@ -2881,7 +2881,7 @@
               }
             ],
             "title": "Time End",
-            "description": "Latest call timestamp in the log (absent when the log carries none)."
+            "description": "Latest call timestamp in the sample (absent when it carries none)."
           },
           "argument_shapes": {
             "additionalProperties": true,
@@ -2893,7 +2893,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At",
-            "description": "When the log was registered."
+            "description": "When the sample was registered."
           }
         },
         "type": "object",
@@ -2924,12 +2924,12 @@
           "digest": {
             "type": "string",
             "title": "Digest",
-            "description": "Digest of the ingested source; content-addresses the log."
+            "description": "Digest of the ingested source; content-addresses the sample."
           },
           "source": {
             "type": "string",
             "title": "Source",
-            "description": "Provenance label of the ingested log."
+            "description": "Provenance label of the ingested sample."
           },
           "partner_label": {
             "anyOf": [
@@ -2946,7 +2946,7 @@
           "n_calls": {
             "type": "integer",
             "title": "N Calls",
-            "description": "Number of calls in the log."
+            "description": "Number of calls in the sample."
           },
           "n_quarantined": {
             "type": "integer",
@@ -2964,7 +2964,7 @@
               }
             ],
             "title": "Time Start",
-            "description": "Earliest call timestamp in the log (absent when the log carries none)."
+            "description": "Earliest call timestamp in the sample (absent when it carries none)."
           },
           "time_end": {
             "anyOf": [
@@ -2977,13 +2977,13 @@
               }
             ],
             "title": "Time End",
-            "description": "Latest call timestamp in the log (absent when the log carries none)."
+            "description": "Latest call timestamp in the sample (absent when it carries none)."
           },
           "created_at": {
             "type": "string",
             "format": "date-time",
             "title": "Created At",
-            "description": "When the log was registered."
+            "description": "When the sample was registered."
           }
         },
         "type": "object",
