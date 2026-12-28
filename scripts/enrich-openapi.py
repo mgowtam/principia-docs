@@ -23,10 +23,13 @@ never ship silently. Existing descriptions in the spec always win — the
 overlay only fills gaps (an overlay entry may set "force": true to overwrite
 an existing summary, used where two planes would otherwise generate
 colliding page slugs). The `META` blocks (info + servers) are always applied
-so a regeneration reproduces the committed files byte-for-byte. After
-enriching, any field across the WHOLE registry still missing a description
-is printed so the remaining gaps stay visible ($ref/anyOf-typed fields are
-skipped — they resolve to the referenced schema's own table).
+so a regeneration reproduces the committed files byte-for-byte. A small
+`HIDDEN_*` set drops internal/admin-only operations (and their orphaned
+schemas) from the spec before enrichment — they serve only Principia's own
+tooling, never a tenant developer, so the public reference omits them.
+After enriching, any field across the WHOLE registry still missing a
+description is printed so the remaining gaps stay visible ($ref/anyOf-typed
+fields are skipped — they resolve to the referenced schema's own table).
 """
 
 import json
@@ -44,9 +47,8 @@ META = {
             "Policy sets, pins, evaluator tokens, API keys, traffic samples, events, and the audit "
             "log. `/api/v1` endpoints authenticate with a `cpk_` API key "
             "(`Authorization: Bearer cpk_…`) that resolves the organization and the caller's "
-            "role on the ladder `auditor` < `service` < `admin` — except "
-            "`/self-serve/workspace`, which authenticates the WorkOS user token, and the "
-            "waitlist, which is open (an authenticated bearer gets its signup org-stamped)."
+            "role on the ladder `auditor` < `service` < `admin` — except the waitlist "
+            "signup, which is open (an authenticated bearer gets its signup org-stamped)."
         ),
         "servers": [{"url": "https://api.principiaos.com"}],
     },
@@ -160,23 +162,16 @@ OPS_CP = {
         "summary": "Revoke an API key",
         "description": "Revoked keys stop authenticating immediately.",
     },
-    # -- audit & self-serve -----------------------------------------------------
+    # -- audit --------------------------------------------------------------------
     ("GET", "/api/v1/audit-log"): {
         "summary": "Read the audit trail",
         "description": "Principal, action, and target for every privileged action in the organization.",
     },
-    ("POST", "/api/v1/self-serve/workspace"): {
-        "summary": "Provision a personal workspace",
-        "description": "Creates (201) or resumes (200) the calling user's workspace. Body fields are naming hints only — tenancy comes from the verified bearer, never from the body. Unknown fields are a loud 422.",
-    },
     # -- waitlist ---------------------------------------------------------------
+    # (POST only — the admin demand summary is an internal surface, dropped by HIDDEN_OPS.)
     ("POST", "/api/v1/waitlist"): {
         "summary": "Join the waitlist",
         "description": "Idempotent per email — `created` or `exists`. The org id is stamped only from a verified bearer; the body cannot set one.",
-    },
-    ("GET", "/api/v1/waitlist"): {
-        "summary": "Waitlist summary",
-        "description": "Aggregates only — totals by source. Deliberately no rows: the `admin` role belongs to every tenant, and a row-level read would disclose other organizations' emails across tenants.",
     },
 }
 
@@ -406,16 +401,6 @@ FIELDS_CP = {
         "details": "Action-specific details.",
         "at": "When the action happened.",
     },
-    "SelfServeProvisionRequest": {
-        "display_name": "Workspace naming hint (≤128 characters; control characters are refused). Naming only — never authorization.",
-        "email": "Owner email hint (≤254 characters; control characters are refused). Naming only — never authorization.",
-    },
-    "SelfServeOrganizationResponse": {
-        "organization": "The workspace's organization id.",
-        "name": "The workspace's name.",
-        "workos_org_id": "The linked WorkOS organization id.",
-        "resumed": "True when this call completed an earlier attempt's work (200) rather than created it (201).",
-    },
     "SigningKeyStatus": {
         "configured": "Whether a pack-signing key is configured. Never any key material.",
         "required": "Whether a signing key is required in this environment.",
@@ -445,10 +430,6 @@ FIELDS_CP = {
         "org_id": "The organization stamped from a verified bearer, if the signup was authenticated.",
         "created_at": "When the signup was recorded.",
         "status": "`created` or `exists` — the endpoint is idempotent per email.",
-    },
-    "WaitlistSummaryResponse": {
-        "total": "Total signups.",
-        "by_source": "Signups per origin tag. Aggregates only — never rows, never emails.",
     },
     "LifecycleRequest": {
         "notes": "Optional review notes recorded with the action (§8.3).",
@@ -537,12 +518,51 @@ PLANES = {
     "ev": (OPS_EV, SCHEMAS_EV, FIELDS_EV),
 }
 
+# ---------------------------------------------------------------------------
+# Internal surfaces, kept OUT of the public reference: dropped from the spec
+# before enrichment. These endpoints serve only Principia's own tooling —
+# the webapp server's self-serve provisioning call (WorkOS user token) and
+# the admin-only waitlist demand summary — never a tenant developer, so the
+# docs omit them. Lenient by design: if the backend renames or removes an
+# internal route the drop simply stops matching; the strict drift policy
+# governs the overlay, which carries no entries for hidden operations.
+# ---------------------------------------------------------------------------
+
+HIDDEN_OPS = {
+    "cp": {
+        ("POST", "/api/v1/self-serve/workspace"),
+        ("GET", "/api/v1/waitlist"),
+    },
+}
+
+# Schemas orphaned by the hidden operations (no documented operation references them).
+HIDDEN_SCHEMAS = {
+    "cp": {
+        "SelfServeProvisionRequest",
+        "SelfServeOrganizationResponse",
+        "WaitlistSummaryResponse",
+    },
+}
+
 
 def enrich(raw_path: str, out_path: str, plane: str) -> None:
     OPS, SCHEMAS, FIELDS = PLANES[plane]
     meta = META[plane]
     with open(raw_path) as f:
         spec = json.load(f)
+
+    # Internal/admin-only surfaces: dropped before enrichment so the public
+    # reference never renders them (see HIDDEN_OPS above).
+    paths = spec.get("paths", {})
+    for method, path in sorted(HIDDEN_OPS.get(plane, ())):
+        op = paths.get(path)
+        if op is not None:
+            op.pop(method.lower(), None)
+            if not op:
+                del paths[path]
+    schemas = spec.get("components", {}).get("schemas", {})
+    for name in HIDDEN_SCHEMAS.get(plane, ()):
+        schemas.pop(name, None)
 
     # Metadata: always applied so the recipe reproduces the committed files.
     spec["info"]["title"] = meta["title"]
