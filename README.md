@@ -27,10 +27,12 @@ core-concepts/       # Semantic firewall, lifecycle, policy chain,
                      #   enforcement, receipts
 api-reference/       # Control Plane API, Evaluate API
 guides/              # exgress, agent-kit for Claude Code and OpenClaw
-openapi.json         # Exported from the FastAPI control plane
-                     #   (uv run python -c "from app.main import app;
-                     #   print(json.dumps(app.openapi()))" in principia-backend)
 ```
+
+The rendered API specs live in `api-reference/openapi/` — regenerate them
+from the backend with `scripts/enrich-openapi.py` (see its docstring).
+Internal/admin-only endpoints (self-serve provisioning, the waitlist
+demand summary) are dropped there and never committed.
 
 ## Content rules
 
